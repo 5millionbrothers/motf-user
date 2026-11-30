@@ -1121,7 +1121,10 @@
     if (protectedAction) {
       event.preventDefault();
       event.stopImmediatePropagation();
-      requireLogin();
+      if (protectedAction.hasAttribute("data-community-write")) {
+        const boardId = window.motfGetActiveCommunityPost?.().boardId;
+        requireLogin(() => window.motfOpenBoardComposer?.(boardId));
+      } else requireLogin();
     }
   }, true);
 

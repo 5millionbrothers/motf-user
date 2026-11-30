@@ -275,3 +275,23 @@
 .activity-attachment-gallery { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr)); gap:10px; }
 .activity-attachment-gallery a { display:grid; place-items:center; min-width:0; aspect-ratio:4/3; background:#f4f6f1; border:1px solid var(--line); border-radius:6px; overflow:hidden; }
 .activity-attachment-gallery img { width:100%; height:100%; min-height:0; object-fit:contain; }
+.design-main #recreationFilters { grid-template-columns:repeat(2,minmax(0,282px)); }
+.design-main #activityDirectory .activity-card { min-width:0; padding:18px 20px; gap:12px; }
+#activityDirectory .activity-card-head > div { min-width:0; padding:0; overflow-wrap:anywhere; }
+#activityDirectory .activity-card-head > .pill { flex:none; }
+#activityDirectory .activity-card-meta { padding-inline-start:12px; margin:0; }
+.activity-card-footer { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 12px; }
+#activityDirectory .activity-card-footer .card-reactions { display:flex; align-items:center; gap:12px; margin:0; padding:0; }
+.activity-reaction-button, .activity-comment-count { display:inline-flex; align-items:center; gap:5px; min-height:40px; color:var(--muted); }
+.activity-reaction-button { padding:0 6px; border-radius:6px; background:transparent; cursor:pointer; }
+.activity-reaction-button svg, .activity-comment-count svg, .activity-details-button svg { width:17px; height:17px; }
+#activityDirectory .activity-details-button { flex:none; margin-inline-start:auto; justify-self:end; min-height:40px; }
+.design-main button[data-reaction-key].is-liked { color:#a33e36; }
+.design-main button[data-reaction-key].is-liked svg { fill:currentColor; }
+.activity-example-section { display:grid; gap:10px; padding-top:14px; border-top:1px solid var(--line); }
+.activity-example-section h2 { margin:0; font-size:17px; }
+.activity-example-section p { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; }
+@media (max-width:699px) {
+  .design-main #recreationFilters { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .design-main #activityDirectory .activity-card { padding:14px; }
+}

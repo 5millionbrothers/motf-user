@@ -203,13 +203,13 @@
         if(error)throw error;
         board=communityBoards.find(item=>item.id===post?.board_key);
         if(!post||!board)throw Error('삭제되었거나 공개되지 않은 게시글입니다.');
-        const [comments,likes]=await Promise.all([client.from('community_comments').select('id,user_id,parent_comment_id,body,created_at').eq('post_id',postId).order('created_at'),client.from('community_post_likes').select('user_id').eq('post_id',postId)]);
-        if(comments.error||likes.error)throw comments.error||likes.error;
+        const comments=await client.from('community_comments').select('id,user_id,parent_comment_id,body,created_at').eq('post_id',postId).order('created_at');
+        if(comments.error)throw comments.error;
         if(user!==window.motfCurrentUserId||currentRoute()!=='myUsage')return;
         const byId=new Map((comments.data||[]).map(item=>[item.id,item]));
-        if(!board.posts.some(item=>item.id===post.id))board.posts.push({id:post.id,title:post.title,body:post.body,authorId:post.author_id,authorName:post.author_name,createdAt:post.created_at,media:post.media_urls?.length?`첨부 ${post.media_urls.length}`:'',likes:(likes.data||[]).length,comments:(comments.data||[]).map(item=>({body:item.body,userId:item.user_id,replyTo:byId.get(item.parent_comment_id)?.user_id||null,createdAt:item.created_at}))});
+        if(!board.posts.some(item=>item.id===post.id))board.posts.push({id:post.id,title:post.title,body:post.body,authorId:post.author_id,authorName:post.author_name,createdAt:post.created_at,media:post.media_urls?.length?`첨부 ${post.media_urls.length}`:'',comments:(comments.data||[]).map(item=>({id:item.id,body:item.body,userId:item.user_id,replyTo:byId.get(item.parent_comment_id)?.user_id||null,createdAt:item.created_at}))});
       }
-      state.activeBoardId=board.id;state.activePostId=postId;navigate('postDetail');
+      state.activeBoardId=board.id;state.activePostId=postId;navigate('postDetail');void window.motfLoadCommunityReactions?.('post',[postId]);
     }catch(error){toast(error.message||'게시글을 불러오지 못했습니다.');}
   }
   document.addEventListener('click', event => {

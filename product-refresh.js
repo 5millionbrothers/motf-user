@@ -125,9 +125,10 @@
   window.motfSubmitCommunityPost = async function submitCommunityPost(form, draft) {
     const client = window.motfSupabase;
     const userId = window.motfCurrentUserId;
-    if (!client || !userId) return window.toast?.("로그인 후 작성할 수 있어요.");
+    if (!client || !userId) throw new Error("로그인 후 작성할 수 있어요.");
     let mediaUrls = [];
-    try { mediaUrls = await uploadCommunityFiles(form, userId); } catch { return window.toast?.("첨부 파일 업로드에 실패했습니다."); }
+    try { mediaUrls = await uploadCommunityFiles(form, userId); }
+    catch { throw new Error("첨부 파일을 올리지 못했어요. 파일을 확인하고 다시 시도해주세요."); }
     const { data, error } = await client.from("community_posts").insert({
       author_id: userId,
       author_name: "익명",
@@ -136,11 +137,13 @@
       body: draft.body,
       media_urls: mediaUrls,
     }).select("id,title,body,created_at,media_urls").single();
-    if (error) return window.toast?.("게시글을 등록하지 못했습니다. DB 44번 SQL 적용을 확인해주세요.");
-    window.motfAddCommunityPost?.({ id: data.id, boardId: draft.boardId, title: data.title, body: data.body, authorId: userId, createdAt: data.created_at, media: data.media_urls?.length ? `첨부 ${data.media_urls.length}` : "" });
-    form.reset(); form.hidden = true;
-    window.toast?.("익명 게시글이 등록되었습니다.");
-    renderMyActivity();
+    if (error || !data?.id) {
+      console.warn("커뮤니티 글 저장 실패", error);
+      throw new Error("게시글을 등록하지 못했어요. 다시 시도해주세요.");
+    }
+    communityLoadVersion++;
+    void renderMyActivity();
+    return { id:data.id, boardId:draft.boardId, title:data.title, body:data.body, authorId:userId, createdAt:data.created_at, media:data.media_urls?.length ? `첨부 ${data.media_urls.length}` : "" };
   };
 
   async function renderMyActivity() {
@@ -160,21 +163,23 @@
     container.innerHTML = items.length ? items.map((item) => `<article class="usage-card"><div><span class="pill">${item.kind}</span><h3>${escapeHtml(item.title)}</h3><small>${new Date(item.created_at).toLocaleString("ko-KR")}</small></div><strong>${item.status}</strong></article>`).join("") : '<div class="empty-state">아직 작성한 글이나 추천 내역이 없습니다.</div>';
   }
 
+  let communityLoadVersion = 0;
   async function loadCommunityData() {
     const client = window.motfSupabase;
     if (!client) return;
+    const version = ++communityLoadVersion;
     const { data: auth } = await client.auth.getSession();
     const signedIn = Boolean(auth.session);
     const publicFields = "id,author_name,board_key,title,body,media_urls,created_at";
-    const [posts, likes, comments] = await Promise.all([
+    const [posts, comments] = await Promise.all([
       client.from("community_posts").select(signedIn ? publicFields + ",author_id" : publicFields).eq("is_hidden", false).is("deleted_at", null).order("created_at", { ascending: false }).limit(200),
-      signedIn ? client.from("community_post_likes").select("post_id,user_id") : {},
       signedIn ? client.from("community_comments").select("id,post_id,user_id,parent_comment_id,body,created_at").order("created_at") : {},
     ]);
+    if (version !== communityLoadVersion) return;
     if (posts.error) { console.warn("커뮤니티 게시글을 불러오지 못했습니다.", posts.error); return; }
     const commentRows = comments.data || [];
     const byId = new Map(commentRows.map((item) => [item.id, item]));
-    window.motfApplyCommunityData?.(posts.data || [], likes.data || [], commentRows.map((item) => ({ ...item, parent_user_id: byId.get(item.parent_comment_id)?.user_id || null })));
+    window.motfApplyCommunityData?.(posts.data || [], commentRows.map((item) => ({ ...item, parent_user_id: byId.get(item.parent_comment_id)?.user_id || null })));
   }
 
   function filterUsageByDate() {
@@ -189,20 +194,6 @@
   }
 
   document.addEventListener("click", async (event) => {
-    const likeButton = event.target.closest("[data-like-post]");
-    if (likeButton) {
-      const active = window.motfGetActiveCommunityPost?.();
-      const postId = active?.post?.id || "";
-      if (/^[0-9a-f-]{36}$/i.test(postId) && window.motfCurrentUserId) {
-        // 공감 토글: 화면에서 공감 상태가 정해진 뒤(app.js) 서버에도 추가 또는 삭제
-        const userId = window.motfCurrentUserId;
-        setTimeout(() => {
-          const table = window.motfSupabase.from("community_post_likes");
-          if (window.motfPostLiked?.(postId) === false) table.delete().eq("post_id", postId).eq("user_id", userId).then(() => {});
-          else table.insert({ post_id: postId, user_id: userId }).then(() => {});
-        }, 0);
-      }
-    }
     const recreationButton = event.target.closest("[data-open-recreation-form]");
     if (recreationButton) {
       const form = qs("#activitySubmitForm");
@@ -217,13 +208,6 @@
       form.classList.remove("full-page-compose");
       qs("#recreation")?.classList.remove("compose-mode");
       qs("#recreation .view-title")?.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
-    if (event.target.closest("[data-close-board-compose]")) {
-      const form = qs("#boardWriteForm");
-      form.hidden = true;
-      form.classList.remove("full-page-compose", "compose-open");
-      qs("#boardDetail")?.classList.remove("compose-mode");
-      qs("#boardDetailHeader")?.scrollIntoView({ behavior: "smooth", block: "start" });
     }
     const add = event.target.closest("[data-add-affiliation]");
     if (add) {
@@ -279,6 +263,9 @@
   window.motfReloadDesktopCommunity = loadCommunityData;
   window.addEventListener("motf:routechange", event => {
     if (["community", "boardDetail", "postDetail"].includes(event.detail?.route)) void loadCommunityData();
+  });
+  window.addEventListener("motf:auth-ready", () => {
+    if (["community", "boardDetail", "postDetail"].includes(currentRoute())) void loadCommunityData();
   });
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden && ["community", "boardDetail", "postDetail"].includes(currentRoute())) void loadCommunityData();

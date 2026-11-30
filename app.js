@@ -667,12 +667,11 @@ window.motfAddCommunityPost = function addCommunityPost(post) {
   renderBoardDetail();
 };
 
-window.motfApplyCommunityData = function applyCommunityData(posts, likes, comments) {
+window.motfApplyCommunityData = function applyCommunityData(posts, comments) {
   if (!Array.isArray(posts)) return;
-  const likeCounts = (likes || []).reduce((map, item) => map.set(item.post_id, (map.get(item.post_id) || 0) + 1), new Map());
   const commentsByPost = (comments || []).reduce((map, item) => {
     const list = map.get(item.post_id) || [];
-    list.push({ body: item.body, userId: item.user_id, replyTo: item.parent_user_id || null, createdAt: item.created_at });
+    list.push({ id: item.id, body: item.body, userId: item.user_id, replyTo: item.parent_user_id || null, createdAt: item.created_at });
     map.set(item.post_id, list); return map;
   }, new Map());
   communityBoards.forEach((board) => {
@@ -680,7 +679,7 @@ window.motfApplyCommunityData = function applyCommunityData(posts, likes, commen
       id: post.id, title: post.title, body: post.body, authorId: post.author_id,
       authorName: post.author_name || "익명",
       createdAt: post.created_at, media: post.media_urls?.length ? `첨부 ${post.media_urls.length}` : "",
-      likes: likeCounts.get(post.id) || 0, comments: commentsByPost.get(post.id) || [],
+      comments: commentsByPost.get(post.id) || [],
     }));
     board.posts = remote;
   });
@@ -688,6 +687,7 @@ window.motfApplyCommunityData = function applyCommunityData(posts, likes, commen
   if (currentRoute() === "home") renderHome();
   if (currentRoute() === "boardDetail") renderBoardDetail();
   if (currentRoute() === "postDetail") renderPostDetail();
+  void loadCommunityReactions("post", posts.map(post => post.id));
 };
 
 window.motfApplyRecreationActivities = function applyRecreationActivities(rows = []) {
@@ -697,6 +697,8 @@ window.motfApplyRecreationActivities = function applyRecreationActivities(rows =
     const spaces = Array.isArray(item.spaces) ? item.spaces : [];
     const media = [...new Set((Array.isArray(item.media_urls) ? item.media_urls : []).map(safeExternalUrl).filter(Boolean))];
     const images = media.filter(url => recreationMediaKind(url) === "image");
+    const cover = safeExternalUrl(item.cover_image_url) || images[0] || "";
+    const exampleImages = [...new Set((Array.isArray(item.example_image_urls) ? item.example_image_urls : []).map(safeExternalUrl).filter(Boolean))];
     const video = safeExternalUrl(item.example_video_url) || media.find(url => recreationMediaKind(url) === "video") || "";
     const peopleGroup = max && max <= 20 ? "small" : max && max <= 50 ? "medium" : "large";
     return {
@@ -709,8 +711,11 @@ window.motfApplyRecreationActivities = function applyRecreationActivities(rows =
       time: item.duration_minutes ? `${item.duration_minutes}분` : "시간 협의",
       note: item.summary || "운영팀 추천 레크레이션",
       media: media.length ? `자료 ${media.length}개` : "진행 안내",
-      image: images[0] || photo("photo-1517048676732-d65bc937f952"),
-      attachmentImages: images,
+      image: cover || photo("photo-1517048676732-d65bc937f952"),
+      cover,
+      attachmentImages: images.filter(url => url !== cover && !exampleImages.includes(url)),
+      exampleQuestions: item.example_questions || "",
+      exampleImages,
       mediaUrls: media,
       scriptExample: item.script_example || "",
       exampleVideoUrl: video,
@@ -724,6 +729,7 @@ window.motfApplyRecreationActivities = function applyRecreationActivities(rows =
   if (next.length && !next.some((item) => String(item.id) === String(state.activeActivityId))) state.activeActivityId = next[0].id;
   if (currentRoute() === "recreation") renderRecreation();
   if (currentRoute() === "activityDetail") renderActivityDetail();
+  void loadCommunityReactions("activity", next.map(item => item.id));
 };
 
 window.motfClearUserScopedState = function clearUserScopedState() {
@@ -3890,7 +3896,7 @@ function renderCommunity() {
           <span class="activity-preview-line"><i data-lucide="sparkles"></i>${escapeHtml(activity.note)}</span>
           <span class="activity-preview-line"><i data-lucide="paperclip"></i>${activity.media}</span>
         </div>
-        <span class="reaction-line"><i data-lucide="heart"></i>${activity.likes} <i data-lucide="message-circle"></i>${activity.comments.length}</span>
+        <span class="reaction-line" data-reaction-key="activity:${escapeHtml(activity.id)}"><i data-lucide="heart"></i><span data-reaction-count>${reactionSummary("activity", activity.id).likes}</span> <i data-lucide="message-circle"></i>${activity.comments.length}</span>
       </button>
     `
     )
@@ -3906,7 +3912,7 @@ function renderCommunity() {
         <ul>
           ${board.posts
             .slice(0, 3)
-            .map((post) => `<li>${escapeHtml(post.title)}<span>공감 ${post.likes} · 댓글 ${post.comments.length}</span></li>`)
+            .map((post) => `<li>${escapeHtml(post.title)}<span data-reaction-key="post:${escapeHtml(post.id)}">공감 <span data-reaction-count>${reactionSummary("post", post.id).likes}</span> · 댓글 ${post.comments.length}</span></li>`)
             .join("")}
         </ul>
       </button>
@@ -3919,11 +3925,9 @@ function renderCommunity() {
 function activityMatchesFilters(activity) {
   const people = qs("#activityPeople")?.value || "전체";
   const space = qs("#activitySpace")?.value || "전체";
-  const mood = qs("#activityMood")?.value || "전체";
   return (
     (people === "전체" || activity.peopleGroup === people) &&
-    (space === "전체" || activity.space === space || activity.space === "any") &&
-    (mood === "전체" || activity.mood === mood)
+    (space === "전체" || activity.space === space || activity.space === "any")
   );
 }
 
@@ -3941,16 +3945,18 @@ function renderRecreation() {
             </div>
             <span class="pill">${activity.time}</span>
           </div>
-          <div class="detail-meta">
+          <div class="detail-meta activity-card-meta">
             <span class="pill">${activity.people}</span>
             <span class="pill">${activity.space === "indoor" ? "실내" : activity.space === "outdoor" ? "야외" : "공간 무관"}</span>
             <span class="pill">${activity.mood === "icebreak" ? "아이스브레이킹" : activity.mood === "team" ? "팀전" : "개인전"}</span>
           </div>
-          <div class="card-reactions">
-            <span><i data-lucide="heart"></i>${activity.likes}</span>
-            <span><i data-lucide="message-circle"></i>${activity.comments.length}</span>
+          <div class="activity-card-footer">
+            <div class="card-reactions">
+              ${reactionButton("activity", activity.id, true)}
+              <span class="activity-comment-count"><i data-lucide="message-circle"></i>${activity.comments.length}</span>
+            </div>
+            <button class="ghost-btn activity-details-button" type="button" data-activity-id="${escapeHtml(activity.id)}" aria-label="${escapeHtml(activity.title)} 자세히 보기">자세히 보기 <i data-lucide="chevron-right"></i></button>
           </div>
-          <button class="ghost-btn" type="button" data-activity-id="${activity.id}"><i data-lucide="arrow-right"></i>자세히 보기</button>
         </article>
       `
         )
@@ -3997,33 +4003,132 @@ function renderAnonymousComments(comments, authorId = "") {
   }).join("");
 }
 
-function likeOnce(kind, id) {
-  const key = `motf.like.${communityActorId()}.${kind}.${id}`;
-  if (localStorage.getItem(key)) return false;
-  localStorage.setItem(key, "1");
-  return true;
+const communityReactions = new Map();
+const reactionVersions = new Map();
+const pendingReactions = new Set();
+let reactionVersion = 0;
+const reactionKey = (kind, id) => `${kind}:${id}`;
+const reactionSummary = (kind, id) => communityReactions.get(reactionKey(kind, id)) || { likes:0, liked:false };
+const validReactionId = id => /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id);
+
+function syncReactionWidgets(kind, id) {
+  const key = reactionKey(kind, id);
+  const summary = reactionSummary(kind, id);
+  qsa(`[data-reaction-key="${key}"]`).forEach(widget => {
+    const count = widget.querySelector("[data-reaction-count]");
+    if (count) count.textContent = summary.likes;
+    if (widget.tagName === "BUTTON") {
+      widget.disabled = pendingReactions.has(key);
+      widget.classList.toggle("is-liked", summary.liked);
+      widget.setAttribute("aria-pressed", String(summary.liked));
+      widget.setAttribute("aria-label", `공감 ${summary.likes}개`);
+    }
+  });
 }
 
-// 게시글 공감은 다시 누르면 취소 (토글). true = 공감한 상태가 됨
-function togglePostLike(id) {
-  const key = `motf.like.${communityActorId()}.post.${id}`;
-  if (localStorage.getItem(key)) { localStorage.removeItem(key); return false; }
-  localStorage.setItem(key, "1");
-  return true;
+async function loadCommunityReactions(kind, ids) {
+  const client = window.motfSupabase;
+  if (!client) return;
+  const actor = window.motfCurrentUserId;
+  const targets = [...new Set(ids)].filter(id => validReactionId(id) && !pendingReactions.has(reactionKey(kind, id)));
+  for (let start = 0; start < targets.length; start += 200) {
+    const batch = targets.slice(start, start + 200);
+    const version = ++reactionVersion;
+    batch.forEach(id => reactionVersions.set(reactionKey(kind, id), version));
+    try {
+      const { data, error } = await client.rpc("get_community_reactions", { target_kind:kind, target_ids:batch });
+      if (error) throw error;
+      if (actor !== window.motfCurrentUserId) return;
+      for (const item of data || []) {
+        const key = reactionKey(kind, item.item_id);
+        if (reactionVersions.get(key) !== version || pendingReactions.has(key)) continue;
+        communityReactions.set(key, { likes:Number(item.likes), liked:Boolean(item.liked) });
+        syncReactionWidgets(kind, item.item_id);
+      }
+    } catch (error) { console.warn("공감 상태를 불러오지 못했습니다.", error); }
+  }
 }
-window.motfPostLiked = (id) => Boolean(localStorage.getItem(`motf.like.${communityActorId()}.post.${id}`));
+window.motfLoadCommunityReactions = loadCommunityReactions;
+
+function reactionButton(kind, id, compact = false) {
+  const { liked, likes } = reactionSummary(kind, id);
+  const key = reactionKey(kind, id);
+  return `<button class="${compact ? "activity-reaction-button" : "secondary-btn"}${liked ? " is-liked" : ""}" type="button" data-like-${kind}="${escapeHtml(id)}" data-reaction-key="${escapeHtml(key)}" aria-pressed="${liked}" aria-label="공감 ${likes}개" ${pendingReactions.has(key) ? "disabled" : ""}><i data-lucide="heart"></i>${compact ? "" : "공감 "}<span data-reaction-count>${likes}</span></button>`;
+}
+
+async function setCommunityReaction(kind, id) {
+  if (!validReactionId(id) || !window.motfCurrentUserId || !window.motfSupabase) return;
+  const key = reactionKey(kind, id);
+  if (pendingReactions.has(key)) return;
+  const actor = window.motfCurrentUserId;
+  reactionVersions.set(key, ++reactionVersion);
+  pendingReactions.add(key);
+  syncReactionWidgets(kind, id);
+  try {
+    let previous = communityReactions.get(key);
+    if (!previous) {
+      const snapshot = await window.motfSupabase.rpc("get_community_reactions", { target_kind:kind, target_ids:[id] });
+      if (snapshot.error) throw snapshot.error;
+      previous = snapshot.data?.[0];
+      if (!previous || actor !== window.motfCurrentUserId) return;
+    }
+    const { data, error } = await window.motfSupabase.rpc("set_community_reaction", {
+      target_kind:kind, target_id:id, enabled:!previous.liked,
+    });
+    const saved = data?.[0];
+    if (error || saved?.item_id !== id) throw error || new Error("공감 저장을 확인하지 못했습니다.");
+    if (actor === window.motfCurrentUserId) communityReactions.set(key, { likes:Number(saved.likes), liked:Boolean(saved.liked) });
+  } catch (error) {
+    console.warn(error);
+    toast("공감을 저장하지 못했어요. 잠시 후 다시 시도해주세요.");
+  } finally {
+    reactionVersions.set(key, ++reactionVersion);
+    pendingReactions.delete(key);
+    syncReactionWidgets(kind, id);
+  }
+}
+
+const writableCommunityBoards = new Set(["market-share", "match", "field-info"]);
+
+function closeBoardComposer(reset = false) {
+  const form = qs("#boardWriteForm");
+  if (reset) form.reset();
+  form.hidden = true;
+  form.classList.remove("full-page-compose", "compose-open");
+  delete form.dataset.composeBoard;
+  qs("#boardDetail").classList.remove("compose-mode");
+}
+
+window.motfOpenBoardComposer = function openBoardComposer(boardId = activeBoard().id) {
+  if (!writableCommunityBoards.has(boardId)) return;
+  const changed = activeBoard().id !== boardId;
+  state.activeBoardId = boardId;
+  if (currentRoute() !== "boardDetail") navigate("boardDetail");
+  else if (changed) renderBoardDetail();
+  const form = qs("#boardWriteForm");
+  if (form.hidden) qs("#boardPostBoard").value = boardId;
+  form.dataset.composeBoard = boardId;
+  qs("#boardDetail").classList.add("compose-mode");
+  form.hidden = false;
+  form.classList.add("full-page-compose", "compose-open");
+  form.scrollIntoView({ behavior: "smooth", block: "start" });
+  if (!matchMedia("(pointer:coarse)").matches) qs("#boardPostTitle").focus({ preventScroll:true });
+};
 
 function renderBoardDetail() {
   const board = activeBoard();
-  qs("#boardDetail")?.classList.remove("compose-mode");
-  const initialWriteForm = qs("#boardWriteForm");
-  if (initialWriteForm) { initialWriteForm.hidden = true; initialWriteForm.classList.remove("full-page-compose", "compose-open"); }
+  const writePanel = qs("#boardWriteForm");
+  const composing = !writePanel.hidden && writePanel.dataset.composeBoard === board.id;
+  if (!composing) {
+    closeBoardComposer(true);
+    qs("#boardPostBoard").value = board.id;
+  }
   qs("#boardDetailHeader").innerHTML = `
     <div>
       <h1>${board.title}</h1>
       <p>${board.description}</p>
     </div>
-    <button class="primary-btn board-compose-button" type="button" data-community-write><i data-lucide="square-pen"></i>글쓰기</button>
+    ${writableCommunityBoards.has(board.id) ? '<button class="primary-btn board-compose-button" type="button" data-community-write><i data-lucide="square-pen"></i>글쓰기</button>' : ""}
   `;
   qs("#boardPostList").innerHTML = board.posts.length ? board.posts
     .map(
@@ -4037,16 +4142,12 @@ function renderBoardDetail() {
         <p>${escapeHtml(post.body)}</p>
         <div class="post-actions">
           ${post.media ? `<span class="pill"><i data-lucide="image"></i>${post.media}</span>` : ""}
-          <span class="reaction-line"><i data-lucide="heart"></i>${post.likes} <i data-lucide="message-square"></i>${post.comments.length}</span>
+          <span class="reaction-line" data-reaction-key="post:${escapeHtml(post.id)}"><i data-lucide="heart"></i><span data-reaction-count>${reactionSummary("post", post.id).likes}</span> <i data-lucide="message-square"></i>${post.comments.length}</span>
         </div>
       </button>
     `
     )
     .join("") : '<div class="empty-state"><strong>아직 등록된 글이 없습니다.</strong><span>첫 글을 작성해 현장 정보를 나눠보세요.</span></div>';
-  qs("#boardPostBoard").value = board.id;
-  qs("#boardPostTitle").value = "";
-  qs("#boardPostBody").value = "";
-  const writePanel = qs("#boardWriteForm");
   const header = qs("#boardDetailHeader");
   if (writePanel && header) {
     const headerHeight = Math.ceil(header.getBoundingClientRect().height);
@@ -4091,8 +4192,10 @@ function renderActivityDetail() {
     qs("#activityCommentList").innerHTML = "";
     return;
   }
-  const [cover, ...attachmentImages] = activity.attachmentImages || [];
+  const { cover, attachmentImages = [], exampleImages = [], exampleQuestions } = activity;
   const otherFiles = (activity.mediaUrls || []).filter(url => recreationMediaKind(url) !== "image" && url !== activity.exampleVideoUrl);
+  const gallery = (urls, label) => `<div class="activity-attachment-gallery">${urls.map((url, index) => `
+    <a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer"><img src="${escapeHtml(url)}" alt="${label} ${index + 1}" loading="lazy"></a>`).join("")}</div>`;
   qs("#activityDetailContent").innerHTML = `
     ${cover
       ? `<a class="activity-attachment-cover" href="${escapeHtml(cover)}" target="_blank" rel="noopener noreferrer"><img class="post-detail-media" src="${escapeHtml(cover)}" alt="${escapeHtml(activity.title)} 첨부 사진 1" /></a>`
@@ -4105,15 +4208,19 @@ function renderActivityDetail() {
         <span class="pill">${activity.time}</span>
         <span class="pill">${activity.space === "indoor" ? "실내" : activity.space === "outdoor" ? "야외" : "공간 무관"}</span>
       </div>
-      ${attachmentImages.length ? `<div class="activity-attachment-gallery" aria-label="추가 첨부 사진">${attachmentImages.map((url, index) => `
-        <a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer"><img src="${escapeHtml(url)}" alt="첨부 사진 ${index + 2}" loading="lazy"></a>`).join("")}</div>` : ""}
+      ${exampleQuestions || exampleImages.length ? `<section class="activity-example-section">
+        <h2>예시 문제</h2>
+        ${exampleQuestions ? `<p>${escapeHtml(exampleQuestions)}</p>` : ""}
+        ${exampleImages.length ? gallery(exampleImages, "예시 문제 사진") : ""}
+      </section>` : ""}
+      ${attachmentImages.length ? `<section class="activity-example-section"><h2>첨부 사진</h2>${gallery(attachmentImages, "첨부 사진")}</section>` : ""}
       <div class="activity-resource-links">
         ${activity.exampleVideoUrl ? `<a class="media-chip activity-media-chip" href="${escapeHtml(activity.exampleVideoUrl)}" target="_blank" rel="noopener noreferrer"><i data-lucide="play-circle"></i>예시 영상 보기</a>` : '<button class="media-chip activity-media-chip" type="button" data-unavailable-resource="등록된 예시 영상이 없습니다."><i data-lucide="play-circle"></i>예시 영상 없음</button>'}
         ${activity.scriptFileUrl ? `<a class="media-chip activity-media-chip" href="${escapeHtml(activity.scriptFileUrl)}" target="_blank" rel="noopener noreferrer"><i data-lucide="file-down"></i>진행 대본 받기</a>` : activity.scriptExample ? '<button class="media-chip activity-media-chip" type="button" data-download-activity-script><i data-lucide="file-down"></i>진행 대본 받기</button>' : '<button class="media-chip activity-media-chip" type="button" data-unavailable-resource="등록된 진행 대본이 없습니다."><i data-lucide="file-down"></i>진행 대본 없음</button>'}
         ${otherFiles.map((url, index) => `<a class="media-chip activity-media-chip" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer"><i data-lucide="paperclip"></i>첨부 자료 ${index + 1}</a>`).join("")}
       </div>
       <div class="post-actions">
-        <button class="secondary-btn" type="button" data-like-activity><i data-lucide="heart"></i>공감 ${activity.likes}</button>
+        ${reactionButton("activity", activity.id)}
         <button class="ghost-btn" type="button" data-focus-activity-comment><i data-lucide="message-square"></i>댓글 ${activity.comments.length}</button>
       </div>
     </div>
@@ -4138,7 +4245,7 @@ function renderPostDetail() {
       <p>${escapeHtml(post.body)}</p>
       ${post.media ? `<div class="post-media-placeholder"><i data-lucide="image"></i>${post.media} 첨부 영역</div>` : ""}
       <div class="post-actions">
-        <button class="secondary-btn${window.motfPostLiked?.(post.id) ? " is-liked" : ""}" type="button" data-like-post aria-pressed="${window.motfPostLiked?.(post.id) ? "true" : "false"}"><i data-lucide="heart"></i>공감 ${post.likes}</button>
+        ${reactionButton("post", post.id)}
         <button class="ghost-btn" type="button" data-focus-post-comment><i data-lucide="message-square"></i>댓글 ${post.comments.length}</button>
       </div>
     </div>
@@ -5124,18 +5231,11 @@ document.addEventListener("click", async (event) => {
     return;
   }
 
-  const communityWriteButton = event.target.closest("[data-community-write]");
-  if (communityWriteButton) {
-    if (!state.activeBoardId) state.activeBoardId = communityBoards[0].id;
-    navigate("boardDetail");
-    window.setTimeout(() => {
-      const form = qs("#boardWriteForm");
-      qs("#boardDetail")?.classList.add("compose-mode");
-      form.hidden = false;
-      form.classList.add("full-page-compose", "compose-open");
-      form.scrollIntoView({ behavior: "smooth", block: "start" });
-      qs("#boardPostTitle")?.focus();
-    }, 0);
+  if (event.target.closest("[data-community-write]")) return window.motfOpenBoardComposer();
+
+  if (event.target.closest("[data-close-board-compose]")) {
+    closeBoardComposer(true);
+    qs("#boardDetailHeader").scrollIntoView({ behavior:"smooth", block:"start" });
     return;
   }
 
@@ -5171,20 +5271,8 @@ document.addEventListener("click", async (event) => {
     return;
   }
 
-  if (event.target.closest("[data-like-activity]")) {
-    if (!likeOnce("activity", activeActivity().id)) { toast("공감은 한 게시물에 한 번만 할 수 있어요."); return; }
-    activeActivity().likes += 1;
-    renderActivityDetail();
-    return;
-  }
-
-  if (event.target.closest("[data-like-post]")) {
-    const post = activePost();
-    const liked = togglePostLike(post.id);
-    post.likes = Math.max(0, Number(post.likes || 0) + (liked ? 1 : -1));
-    renderPostDetail();
-    return;
-  }
+  const reaction = event.target.closest("[data-like-activity], [data-like-post]");
+  if (reaction) return setCommunityReaction(reaction.hasAttribute("data-like-post") ? "post" : "activity", reaction.dataset.likePost || reaction.dataset.likeActivity);
 
   if (event.target.closest("[data-focus-activity-comment]")) {
     qs("#activityCommentInput")?.focus();
@@ -5441,7 +5529,7 @@ document.addEventListener("input", (event) => {
   }
   if (event.target.matches("#marketPeople")) renderStores();
   if (event.target.matches("#recommendPeople, #mealStyle, #recommendDrinkers")) renderOrderEstimate();
-  if (event.target.matches("#activityPeople, #activitySpace, #activityMood")) renderRecreation();
+  if (event.target.matches("#activityPeople, #activitySpace")) renderRecreation();
   if (event.target.matches("#reviewRatingRange")) {
     state.rating = Number(event.target.value || 10);
     renderReviews();
@@ -5516,7 +5604,7 @@ document.addEventListener("change", async (event) => {
     renderStays();
   }
   if (event.target.matches("#marketPeople")) renderStores();
-  if (event.target.matches("#activityPeople, #activitySpace, #activityMood")) renderRecreation();
+  if (event.target.matches("#activityPeople, #activitySpace")) renderRecreation();
   if (event.target.matches("#reviewTarget")) renderReviewKeywords();
 });
 
@@ -5673,34 +5761,28 @@ qs("#activitySubmitForm").addEventListener("submit", async (event) => {
   finally { button.disabled = false; }
 });
 
-qs("#boardWriteForm").addEventListener("submit", (event) => {
+qs("#boardWriteForm").addEventListener("submit", async (event) => {
   event.preventDefault();
   const selectedBoardId = qs("#boardPostBoard").value;
-  const board = communityBoards.find((item) => item.id === selectedBoardId) || activeBoard();
-  state.activeBoardId = board.id;
   const title = qs("#boardPostTitle").value.trim();
   const body = qs("#boardPostBody").value.trim();
-  if (!title || !body) return;
-  if (typeof window.motfSubmitCommunityPost === "function") {
-    window.motfSubmitCommunityPost(event.target, { boardId: selectedBoardId, title, body });
-    return;
-  }
-  const post = {
-    id: `post-${Date.now()}`,
-    title,
-    body,
-    likes: 0,
-    comments: [],
-    media: "첨부 가능",
-    authorId: communityActorId(),
-    createdAt: new Date().toISOString(),
-  };
-  board.posts.unshift(post);
-  state.activePostId = post.id;
-  renderBoardDetail();
-  event.target.hidden = true;
-  qs("#boardDetail")?.classList.remove("compose-mode");
-  toast("익명 게시글이 등록되었습니다.");
+  if (!writableCommunityBoards.has(selectedBoardId)) return toast("게시판을 선택해주세요.");
+  if (!title || !body) return toast("제목과 내용을 입력해주세요.");
+  if (!window.motfSubmitCommunityPost) return toast("글쓰기 기능을 불러오지 못했습니다. 새로고침 후 다시 시도해주세요.");
+  const form = event.currentTarget, button = form.querySelector('[type="submit"]');
+  if (button.disabled) return;
+  button.disabled = true;
+  try {
+    const saved = await window.motfSubmitCommunityPost(form, { boardId:selectedBoardId, title, body });
+    if (saved) {
+      closeBoardComposer(true);
+      window.motfAddCommunityPost(saved);
+      toast("익명 게시글이 등록되었습니다.");
+    }
+  } catch (error) {
+    console.warn(error);
+    toast(error.message || "게시글을 등록하지 못했습니다. 다시 시도해주세요.");
+  } finally { button.disabled = false; }
 });
 
 qs("#activityCommentForm").addEventListener("submit", (event) => {
@@ -5902,7 +5984,18 @@ window.addEventListener("popstate", () => {
   navigate(routeFromLocation(), { record: false, updateHistory: false });
 });
 
-window.addEventListener("motf:auth-ready", async () => {
+let communityReactionActor = "";
+window.addEventListener("motf:auth-ready", async (event) => {
+  const actor = event.detail?.userId || "";
+  if (actor !== communityReactionActor) {
+    communityReactionActor = actor;
+    for (const [key, summary] of communityReactions) {
+      communityReactions.set(key, { ...summary, liked:false });
+      syncReactionWidgets(...key.split(":"));
+    }
+    void loadCommunityReactions("post", communityBoards.flatMap(board => board.posts.map(post => post.id)));
+    void loadCommunityReactions("activity", activities.map(activity => activity.id));
+  }
   await Promise.all([loadFavoriteStaysFromDatabase(true), loadFavoriteEventsFromDatabase(true)]);
   refreshFavoriteViews();
   if (currentRoute() === "events") renderEvents();
