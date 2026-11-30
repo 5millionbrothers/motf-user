@@ -12,7 +12,7 @@
   function initializePickers() {
     if (!window.flatpickr) return;
     flatpickr.localize(flatpickr.l10ns.ko);
-    qsa('input[type="date"]').forEach((input) => {
+    qsa('input[type="date"]:not([data-native-date])').forEach((input) => {
       if (input._flatpickr) return;
       const initialValue = input.value;
       const dialog = input.closest("dialog");
@@ -47,7 +47,7 @@
       });
       if (initialValue) input._flatpickr.setDate(initialValue, false);
     });
-    qsa('input[type="time"]').forEach((input) => {
+    qsa('input[type="time"]:not([data-native-time])').forEach((input) => {
       if (input._flatpickr) return;
       flatpickr(input, { enableTime: true, noCalendar: true, dateFormat: "H:i", time_24hr: true, minuteIncrement: 10, disableMobile: true });
     });

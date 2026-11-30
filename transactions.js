@@ -225,7 +225,7 @@
         )
         .order("created_at", { ascending: false }),
       scopeQuery(client.from("market_orders")
-        .select("id, business_id, pickup_time, total_amount, original_amount, customer_paid_amount, points_used, coupon_discount, status, refund_status, refund_amount, businesses(business_name), market_order_items(id)").is("launch_archived_at", null)
+        .select("id, business_id, pickup_date, pickup_time, total_amount, original_amount, customer_paid_amount, points_used, coupon_discount, status, refund_status, refund_amount, businesses(business_name), market_order_items(id)").is("launch_archived_at", null)
         )
         .order("created_at", { ascending: false }),
       scopeQuery(client.from("payment_intents")
@@ -273,6 +273,7 @@
       id: item.id,
       businessId: item.business_id,
       storeName: item.businesses?.business_name || "마트",
+      pickupDate: item.pickup_date || "",
       pickupTime: String(item.pickup_time || "").slice(0, 5),
       amount: item.original_amount || item.total_amount,
       paidAmount: item.customer_paid_amount,
@@ -312,7 +313,8 @@
         orders.unshift({
           ...pendingItem,
           storeName: review ? "결제 확인 필요" : "가상계좌 입금 대기",
-          pickupTime: String(item.virtual_account_issued_at || item.created_at || "").slice(11, 16),
+          pickupDate: item.draft?.pickup_date || "",
+          pickupTime: String(item.draft?.pickup_time || "").slice(0, 5),
           items: [{ id: item.order_id }],
         });
       }
@@ -406,6 +408,7 @@
       if (submitButton) { submitButton.disabled = true; submitButton.textContent = "결제 금액 확인 중..."; }
       window.motfCheckoutPending = true;
       try {
+        if (!window.motfValidMarketPickup(draft.pickup_date, draft.pickup_time)) throw new Error("현재 시간 이후의 수령 날짜와 시간을 선택해주세요.");
         const verified = await window.motfEnsureIdentityVerified?.();
         if (verified === false) throw new Error("로그인과 예약·주문에 필요한 기본정보를 확인해주세요.");
         if (draft.contains_alcohol && !(await window.motfEnsureAdultVerified?.())) throw new Error("주류 주문을 위한 성인확인을 완료해주세요.");
@@ -420,6 +423,7 @@
           customer_name: draft.customer_name,
           contact_phone: draft.contact_phone,
           pickup_place: draft.pickup_place,
+          pickup_date: draft.pickup_date,
           pickup_time: draft.pickup_time,
           request_memo: draft.request_memo,
           items: draft.items,
@@ -444,6 +448,7 @@
     const submitButton = event.target.closest('#bookingForm [type="submit"], #orderForm [type="submit"]');
     if (!submitButton) return;
     const form = submitButton.closest("form");
+    if (form?.id === "orderForm" && [...form.querySelectorAll("#pickupDate, #pickupTime")].some(input => !input.validity.valid)) return;
     if (form && !form.checkValidity()) {
       event.preventDefault();
       const invalid = form.querySelector(":invalid");

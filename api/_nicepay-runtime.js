@@ -99,7 +99,8 @@ async function queryPayment(intent) {
   return { ...result, Status: String(result.Status) };
 }
 function publicResult(intent) {
-  return { ok: true, orderId: intent.order_id, kind: intent.kind, amount: intent.amount, itemName: intent.order_name, status: intent.status === "confirmed" ? "paid" : intent.status === "virtual_account_issued" ? "awaiting_deposit" : intent.status, transactionId: intent.transaction_id || null, virtualAccount: intent.virtual_account || null, expiresAt: intent.expires_at };
+  const pickup = intent.kind === "market" ? { pickupDate: intent.draft?.pickup_date || null, pickupTime: intent.draft?.pickup_time || null } : {};
+  return { ok: true, orderId: intent.order_id, kind: intent.kind, amount: intent.amount, itemName: intent.order_name, status: intent.status === "confirmed" ? "paid" : intent.status === "virtual_account_issued" ? "awaiting_deposit" : intent.status, transactionId: intent.transaction_id || null, virtualAccount: intent.virtual_account || null, expiresAt: intent.expires_at, ...pickup };
 }
 function receipt(data) {
   const keys = ["ResultCode", "MID", "Moid", "TID", "Amt", "PayMethod", "AuthCode", "AuthDate", "VbankBankCode", "VbankBankName", "VbankNum", "VbankExpDate", "VbankExpTime", "CancelAmt", "CancelNum", "RemainAmt", "CancelDate", "CancelTime", "Signature", "receiptUrl", "ReceiptUrl"];

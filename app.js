@@ -27,6 +27,15 @@ const formatDateTime = (value) => {
     minute: "2-digit",
   });
 };
+function formatMarketPickup(date, time) {
+  if (!date && !time) return "수령 일시 확인 필요";
+  return [date || "날짜 미기록", String(time || "").slice(0, 5)].filter(Boolean).join(" ");
+}
+
+window.motfValidMarketPickup = function validMarketPickup(date, time) {
+  return window.MotfStayBookingWindow.valid(date) && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)
+    && Date.parse(`${date}T${time}:00+09:00`) > Date.now();
+};
 const escapeHtml = (value) => String(value ?? "").replace(/[&<>'"]/g, (character) => ({
   "&": "&amp;",
   "<": "&lt;",
@@ -579,6 +588,7 @@ window.motfGetMarketOrderDraft = function getMarketOrderDraft() {
     customer_name: window.motfCurrentUserProfile?.full_name || "이용자",
     contact_phone: window.motfCurrentUserProfile?.phone || null,
     pickup_place: "대성공판장",
+    pickup_date: qs("#pickupDate").value,
     pickup_time: qs("#pickupTime").value,
     request_memo: qs("#pickupMemo").value.trim() || null,
     contains_alcohol: checkoutItems.some((item) => isAlcoholProduct(findProduct(item.productId)?.product || {})),
@@ -619,11 +629,13 @@ window.motfStartPreparedPayment = function startPreparedPayment(intent, draft) {
     date: isStay ? draft.event_date : isExtraCharge ? draft.event_date : undefined,
     checkOutDate: isStay ? draft.check_out_date : isExtraCharge ? draft.check_out_date : undefined,
     people: isStay ? draft.guest_count : isExtraCharge ? draft.guest_count : undefined,
+    pickupDate: isStay || isExtraCharge ? undefined : draft.pickup_date,
     pickupTime: isStay || isExtraCharge ? undefined : draft.pickup_time,
     lines: [
       ...(draft.organization_id ? [["예약 소속", draft.group_name || "단체"]] : []),
       ...(isStay ? [["숙박일", `${draft.event_date} ~ ${draft.check_out_date}`]] : []),
       ...(isExtraCharge ? [["연결 예약", draft.offering_name || "숙소 예약"], ["추가 이용 항목", draft.items_label || "추가 이용금"]] : []),
+      ...(!isStay && !isExtraCharge ? [["수령 일시", formatMarketPickup(draft.pickup_date, draft.pickup_time)]] : []),
       [isStay ? "객실 기본금" : isExtraCharge ? "추가 이용금" : "상품 금액", originalAmount],
       ...(isStay ? [["추가금", "숙소 현장 결제"]] : []),
       ...(couponDiscount ? [["할인코드", -couponDiscount]] : []),
@@ -1144,7 +1156,13 @@ function preservePendingMtInvite() {
 function updateBrowserRoute(route, options = {}) {
   if (options.updateHistory === false) return;
   const method = options.replace ? "replaceState" : "pushState";
-  window.history[method]({ route }, "", routeUrl(route, options.params));
+  const previous = window.history.state || {};
+  const historyEntry = { route };
+  if (["stays", "stayDetail", "roomDetail"].includes(route)) {
+    const context = options.mtStayContext || previous.mtStayContext;
+    if (context) historyEntry.mtStayContext = context;
+  }
+  window.history[method](historyEntry, "", routeUrl(route, options.params));
   if (!options.replace) appHistoryDepth += 1;
 }
 
@@ -1164,7 +1182,11 @@ function navigate(route, options = {}) {
     routeHistory.push(previousRoute);
     if (routeHistory.length > 30) routeHistory.shift();
   }
-  if (route === "myMt" && options.keepMtWorkspace !== true) state.mtProjectMode = "list";
+  const entry = window.history.state;
+  const restoreMt = options.updateHistory === false && entry?.mtWorkspaceId
+    && entry.mtWorkspaceId === state.mtProject?.id && entry.mtWorkspaceUser === window.motfCurrentUserId;
+  if (route === "myMt" && options.keepMtWorkspace !== true && !restoreMt) state.mtProjectMode = "list";
+  else if (route === "myMt" && restoreMt) state.mtProjectMode = "detail";
   Object.entries(mapState).forEach(([kind, entry]) => {
     if (route !== kind) {
       entry.version += 1;
@@ -1176,6 +1198,10 @@ function navigate(route, options = {}) {
   const activeNav = routeParents[route] ?? route;
   qsa(".nav-link").forEach((link) => link.classList.toggle("active", link.dataset.route === activeNav));
   updateBrowserRoute(route, options);
+  if (route === "stays") {
+    const context = options.mtStayContext || (options.updateHistory === false ? mtStaySearchContext() : null);
+    if (context) applyMtStaySearch(context);
+  }
   renderRoute(route);
   window.dispatchEvent(new CustomEvent("motf:routechange", {
     detail: { route, previousRoute },
@@ -2960,6 +2986,7 @@ function cartTotal() {
 }
 
 function renderCart() {
+  qs("#pickupDate").min = window.MotfStayBookingWindow.limits().today;
   state.cart = state.cart.filter(item => findProduct(item.productId)).map(item => ({ ...item, qty: normalizeProductQuantity(findProduct(item.productId).product, item.qty) }));
   if (state.directPurchase) state.directPurchase = state.directPurchase.filter(item => findProduct(item.productId));
   const checkoutItems = marketCheckoutItems();
@@ -3224,7 +3251,8 @@ function estimateMtStayCost(stay, people = selectedStayPeople()) {
     return { people, room: null, rooms: [], confirmed, optional, onSite, deposit, total, extraPeople: Number(source.extra_people || 0), extraPersonTotal: Number(source.extra_person_total || 0), perPerson: Number(source.per_person ?? Math.ceil(total / people / 100) * 100) };
   }
   const rooms = availableRoomsForStay(stay);
-  const price = room => stay.id === MOZART_STAY_ID ? bookingBaseRoomFee(stay, room) : Number(room.price || 0);
+  const prices = new Map(rooms.map(room => [room, bookingBaseRoomFee(stay, room)]));
+  const price = room => prices.get(room);
   let selectedRooms = [];
   if (rooms.length && rooms.length <= 15) {
     let best = null;
@@ -3347,6 +3375,53 @@ function mtProjectSpend(project = state.mtProject) {
   return (project.items || [])
     .filter((item) => !["cancelled"].includes(item.status))
     .reduce((sum, item) => sum + Number(item.amount || 0) * Number(item.quantity || 1), 0);
+}
+
+function mtStaySearchContext() {
+  const context = window.history.state?.mtStayContext;
+  return context && context.userId === window.motfCurrentUserId ? context : null;
+}
+
+window.motfCandidateSearchProject = () => mtStaySearchContext()?.projectId || "";
+
+function applyMtStaySearch({ checkIn, checkOut, people, region, budget }) {
+  const start = qs("#stayCheckInDate");
+  const end = qs("#stayCheckOutDate");
+  applyStayDateBounds(start);
+  setDateInputValue(start, checkIn);
+  applyStayDateBounds(end);
+  setDateInputValue(end, checkOut);
+  normalizeStaySearchDates();
+  const regionInput = qs("#stayRegion");
+  const knownRegions = [...regionInput.options].map(option => option.value);
+  const nextRegion = knownRegions.includes(region) ? region : normalizeStayRegion(region);
+  regionInput.value = knownRegions.includes(nextRegion) ? nextRegion : (knownRegions[0] || "");
+  qs("#stayPeople").value = people;
+  qsa("[data-stay-filter]").forEach(input => { input.checked = false; });
+  qs("#stayMinRooms").value = "0";
+  state.stayBudgetOverride = budget;
+  const slider = qs("#stayPrice");
+  slider.value = budget ?? slider.max;
+  syncStayBudgetControls(true);
+  state.stayPage = 1;
+  const key = stayAvailabilityKey();
+  if (state.stayAvailability.loadingKey !== key) state.stayAvailability.loadingKey = "";
+  if (state.stayAvailability.key !== key) state.stayAvailability.unavailableOfferingIds = new Set();
+  if (start.value !== checkIn || end.value !== checkOut) {
+    toast("MT 일정이 예약 가능한 기간을 벗어나 검색 날짜를 조정했어요.");
+  }
+}
+
+function browseStaysForMt(project) {
+  const total = Number(project.estimated_budget || 0);
+  const mtStayContext = {
+    projectId: project.id, userId: window.motfCurrentUserId,
+    checkIn: String(project.starts_on || "").slice(0, 10), checkOut: String(project.ends_on || "").slice(0, 10),
+    people: Math.max(1, Number(project.guest_count) || DEFAULT_STAY_PEOPLE), region: project.region,
+    budget: total > 0 ? Math.max(0, total - mtProjectSpend(project)) : null,
+  };
+  window.history.replaceState({ ...window.history.state, mtWorkspaceId: project.id, mtWorkspaceUser: window.motfCurrentUserId }, "");
+  navigate("stays", { mtStayContext });
 }
 
 function mtProjectList() {
@@ -3765,6 +3840,7 @@ function setPaymentResult(status) {
     orderId: payment.orderId,
     itemName: payment.itemName,
     amount: payment.amount,
+    ...(payment.type === "market" ? { pickupDate: payment.pickupDate, pickupTime: payment.pickupTime, storeName: payment.storeName } : {}),
     backRoute: paymentBackRoute(),
   };
   routeParents.paymentResult = payment.type === "stay" ? "stays" : payment.type === "extra_charge" ? "myUsage" : "market";
@@ -3820,8 +3896,8 @@ function renderPaymentResult() {
       ? `<div class="result-detail-row"><span>예약 인원</span><strong>${result.people}명</strong></div>` : "",
   ].join("") : [
     `<div class="result-detail-row highlight"><span>주문 상태</span><strong>${result.status === "virtual_account_issued" ? "주문 요청 완료 · 입금 확인 대기" : result.status === "success" ? "주문 요청 접수" : "확인 필요"}</strong></div>`,
-    result.pickupTime
-      ? `<div class="result-detail-row"><span>수령 시간</span><strong>${formatDateTime(result.pickupTime)}</strong></div>` : "",
+    result.pickupDate || result.pickupTime
+      ? `<div class="result-detail-row"><span>수령 일시</span><strong>${escapeHtml(formatMarketPickup(result.pickupDate, result.pickupTime))}</strong></div>` : "",
     result.storeName
       ? `<div class="result-detail-row"><span>수령 장소</span><strong>${result.storeName}</strong></div>` : "",
   ].join("");
@@ -3848,7 +3924,7 @@ function renderPaymentResult() {
   if (result.status === "confirming") {
     primaryAction = `<button class="primary-btn" type="button" disabled><i data-lucide="loader-circle"></i>서버 확인 중</button>`;
   } else if (result.status === "virtual_account_issued" || result.status === "review") {
-    primaryAction = `<button class="primary-btn" data-route="mypage"><i data-lucide="user-round"></i>예약 요청 확인</button>`;
+    primaryAction = `<button class="primary-btn" data-route="mypage"><i data-lucide="user-round"></i>${result.type === "market" ? "주문 내역 확인" : "예약 요청 확인"}</button>`;
   } else if (result.status !== "success") {
     primaryAction = `<button class="primary-btn" data-route="${result.backRoute}"><i data-lucide="credit-card"></i>다시 결제하기</button>`;
   }
@@ -4239,6 +4315,7 @@ function renderPostDetail() {
   }
   qs("#postDetailContent").innerHTML = `
     <div class="post-detail-body">
+      ${board.id === "together" ? `<a class="text-button page-back" href="/community?section=together&amp;gathering=${encodeURIComponent(post.id)}"><i data-lucide="arrow-left"></i>모집글로 돌아가기</a>` : ""}
       <p class="eyebrow">${board.title}</p>
       <div class="post-detail-author"><strong class="${post.authorName === "운영팀" ? "community-operator-badge" : ""}">${post.authorName === "운영팀" ? "운영팀" : "익명"}</strong><span>${relativeTime(post.createdAt)}</span></div>
       <h1>${escapeHtml(post.title)}</h1>
@@ -4248,6 +4325,7 @@ function renderPostDetail() {
         ${reactionButton("post", post.id)}
         <button class="ghost-btn" type="button" data-focus-post-comment><i data-lucide="message-square"></i>댓글 ${post.comments.length}</button>
       </div>
+      ${board.id === "together" ? '<p class="record-privacy-note">이 댓글은 공개됩니다. 전화번호나 계좌번호는 적지 말아주세요.</p>' : ""}
     </div>
   `;
   qs("#postCommentList").innerHTML = renderAnonymousComments(post.comments, post.authorId);
@@ -4543,7 +4621,12 @@ async function handleTossRedirect() {
     const stored = state.pendingPayment || getStoredPendingPayment();
     try {
       const result = await window.motfReadPaymentStatus(orderId);
-      const payment = stored?.orderId === orderId ? stored : { type: result.kind, orderId, itemName: result.itemName, amount: result.amount };
+      const payment = stored?.orderId === orderId ? { ...stored } : { type: result.kind, orderId, itemName: result.itemName, amount: result.amount };
+      if (result.kind === "market") {
+        payment.pickupDate = result.pickupDate || payment.pickupDate;
+        payment.pickupTime = result.pickupTime || payment.pickupTime;
+        payment.storeName ||= "대성공판장";
+      }
       state.pendingPayment = payment;
       if (result.status === "paid") {
         await window.motfReloadTransactions?.();
@@ -4670,7 +4753,7 @@ function orderCard(item) {
       <div class="listing-body">
         <div class="listing-meta">
           <span class="pill ${item.isPendingVirtualAccount || item.isPaymentReview ? "warning" : "success"}">${item.status}</span>
-          <span class="pill">${item.pickupTime}</span>
+          <span class="pill">${escapeHtml(formatMarketPickup(item.pickupDate, item.pickupTime))}</span>
         </div>
         <h3>${item.storeName}</h3>
         <p>${item.items.length}개 품목 · ${money(item.amount)}</p>
@@ -4954,6 +5037,11 @@ document.addEventListener("click", async (event) => {
     qs("#mtNoticePinned").checked = false;
     qs("#mtNoticeDialog").showModal();
     refreshIcons();
+    return;
+  }
+
+  if (event.target.closest("[data-mt-browse-stays]") && currentRoute() === "myMt" && state.mtProject?.id) {
+    browseStaysForMt(state.mtProject);
     return;
   }
 

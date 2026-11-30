@@ -44,13 +44,17 @@
       const shopping = button.hasAttribute('data-add-mt-shopping') || button.hasAttribute('data-add-current-to-mt') || button.classList.contains('mp-pb-mt');
       const product = shopping && findProduct(button.dataset.addMtShopping || state.selectedProduct?.id)?.product;
       const ids = product ? productVariants(product).map(item => String(item.id)) : [];
-      const count = shopping ? (snapshot?.items || []).filter(item => item.item_kind === 'shopping' && ids.includes(String(item.reference_id))).reduce((sum,item) => sum + Number(item.quantity || 0),0) : workflow.roomCount(snapshot, button.dataset.addMtCandidate, button.dataset.preferredRoom);
-      const signature = [activeProject?.id || '', activeProject?.title || '', count, shopping].join(':');
+      const contextId = shopping ? '' : window.motfCandidateSearchProject?.();
+      const project = !contextId || String(activeProject?.id) === contextId ? activeProject
+        : String(state.mtProject?.id) === contextId ? state.mtProject : null;
+      const roomSnapshot = !contextId || String(activeProject?.id) === contextId ? snapshot : null;
+      const count = shopping ? (snapshot?.items || []).filter(item => item.item_kind === 'shopping' && ids.includes(String(item.reference_id))).reduce((sum,item) => sum + Number(item.quantity || 0),0) : workflow.roomCount(roomSnapshot, button.dataset.addMtCandidate, button.dataset.preferredRoom);
+      const signature = [project?.id || '', project?.title || '', count, shopping].join(':');
       if (button.dataset.mtSignature === signature) return;
       button.dataset.mtSignature = signature; button.classList.add('mt-save-action'); button.classList.toggle('is-saved', count > 0);
       button.setAttribute('aria-pressed', String(count > 0));
       const title = count ? `내 MT에 ${count}${shopping ? '개' : '객실'} 담김` : '내 MT에 담기';
-      button.title = activeProject ? `${activeProject.title} · ${title}` : title;
+      button.title = project ? `${project.title} · ${title}` : title;
       button.setAttribute('aria-label', button.title);
       button.innerHTML = `${icon(count ? 'bookmark-check' : 'bookmark-plus')}<span class="mt-save-text">${count ? `MT 담김 ${count}${shopping ? '개' : '실'}` : 'MT 담기'}</span>`;
       changed = true;
@@ -104,12 +108,17 @@
         if (stamp !== version || !pending) return;
         pending.projects = list;
         const current = workflow.recentProject(list, preference(),Date.now());
-        if (current && pending.kind !== 'relocate') await chooseProject(current.id,false);
+        const directed = pending.kind === 'stay' && pending.projectId
+          ? list.find(project => String(project.id) === pending.projectId) : null;
+        if (directed) await chooseProject(directed.id,false);
+        else if (current && pending.kind !== 'relocate' && !pending.projectId) await chooseProject(current.id,false);
         else renderProjects();
       } catch (error) { if (pending === request) $('.selection-error',dialog).textContent = error.message; }
     });
   }
-  window.motfOpenStayPicker = (businessId,preferredRoom = '') => open({kind:'stay',businessId,preferredRoom});
+  window.motfOpenStayPicker = (businessId,preferredRoom = '') => open({
+    kind:'stay',businessId,preferredRoom,projectId:window.motfCandidateSearchProject?.() || '',
+  });
   window.motfOpenShoppingPicker = (product,quantity) => open({kind:'shopping',product,quantity});
 
   function roomFooter() {
@@ -199,12 +208,6 @@
   }
   dialog.addEventListener('change',event => {
     if (!pending || pending.committing) return;
-    if (button.hasAttribute('data-selection-room-page')) {
-      renderRoomPage(button.dataset.selectionRoomPage);
-      $('[aria-current="page"]',dialog)?.focus({preventScroll:true});
-      dialog.scrollTop = 0;
-      return;
-    }
     const input = event.target;
     if (input.hasAttribute('data-selection-room')) {
       if (input.checked) pending.rooms.add(input.dataset.selectionRoom); else pending.rooms.delete(input.dataset.selectionRoom);
@@ -222,6 +225,12 @@
   dialog.addEventListener('click',async event => {
     const button = event.target.closest('button'); if (!button) return;
     if (!pending || pending.committing) return;
+    if (button.hasAttribute('data-selection-room-page')) {
+      renderRoomPage(button.dataset.selectionRoomPage);
+      $('[aria-current="page"]',dialog)?.focus({preventScroll:true});
+      dialog.scrollTop = 0;
+      return;
+    }
     if (button.hasAttribute('data-selection-step')) {
       setProductQuantity(pending.quantity + Number(button.dataset.selectionStep) * productOrderRules(pending.product).step);
       return;

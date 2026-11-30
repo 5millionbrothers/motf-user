@@ -91,10 +91,10 @@
         .eq("status", "completed")
         .order("event_date", { ascending: false }),
       client.from("market_orders")
-        .select("id, business_id, pickup_time, status, businesses(business_name)")
+        .select("id, business_id, pickup_date, status, businesses(business_name)")
         .eq("customer_id", userId)
         .eq("status", "completed")
-        .order("pickup_time", { ascending: false }),
+        .order("pickup_date", { ascending: false, nullsFirst: false }),
     ]);
 
     if (reservationResult.error || orderResult.error || reviewedResult.error) {
@@ -118,7 +118,7 @@
         id: `market_order:${item.id}`,
         type: "market_order",
         transactionId: item.id,
-        label: `${item.businesses?.business_name || "장보기 제휴처"} · MT 장보기 주문 · ${formatDate(item.pickup_time)} · ${statusText[item.status] || item.status}`,
+        label: `${item.businesses?.business_name || "장보기 제휴처"} · MT 장보기 주문 · ${item.pickup_date ? formatDate(item.pickup_date) : "날짜 미기록"} · ${statusText[item.status] || item.status}`,
       }));
 
     window.motfApplyReviewTargets?.([...reservationTargets, ...orderTargets]);
