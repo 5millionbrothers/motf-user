@@ -292,7 +292,8 @@
 .activity-example-section h2 { margin:0; font-size:17px; }
 .activity-example-section p { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; }
 #boardPostList .anonymous-post > p,
-#postDetailContent .post-detail-body > h1 + p {
+#postDetailContent .post-detail-body > h1 + p,
+#activityDetailContent .activity-detail-description {
   white-space:pre-wrap;
   overflow-wrap:anywhere;
 }
