@@ -4305,6 +4305,77 @@ function renderActivityDetail() {
   refreshIcons();
 }
 
+function ownsEditableBoardPost(board, post) {
+  const userId = window.motfCurrentUserId;
+  return Boolean(post && userId && post.authorId === userId && writableCommunityBoards.has(board.id));
+}
+
+function openCommunityPostEditor(board, post) {
+  const userId = window.motfCurrentUserId;
+  if (!ownsEditableBoardPost(board, post) || post.comments.length || qs("#communityPostEditor")) return;
+  const dialog = document.createElement("dialog");
+  dialog.id = "communityPostEditor";
+  dialog.className = "motf-dialog";
+  dialog.setAttribute("aria-labelledby", "communityPostEditorTitle");
+  dialog.innerHTML = `
+    <form>
+      <h2 id="communityPostEditorTitle">게시글 수정</h2>
+      <label>제목<input name="title" maxlength="100" required></label>
+      <label>내용<textarea name="body" rows="8" maxlength="10000" required></textarea></label>
+      <p class="muted" role="alert" hidden></p>
+      <div class="modal-actions">
+        <button class="secondary-btn" type="button" data-close-motf-dialog>취소</button>
+        <button class="primary-btn" type="submit">저장</button>
+      </div>
+    </form>`;
+  const form = dialog.querySelector("form");
+  const { title, body } = form.elements;
+  const buttons = form.querySelectorAll("button");
+  const submit = form.querySelector('[type="submit"]');
+  const message = form.querySelector('[role="alert"]');
+  title.value = post.title;
+  body.value = post.body;
+  dialog.addEventListener("close", () => dialog.remove(), { once:true });
+  dialog.addEventListener("cancel", event => { if (submit.disabled) event.preventDefault(); });
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (submit.disabled || userId !== window.motfCurrentUserId) return;
+    const nextTitle = title.value.trim();
+    const nextBody = body.value.trim();
+    message.hidden = true;
+    if (!nextTitle || !nextBody) {
+      message.textContent = "제목과 내용을 입력해주세요.";
+      message.hidden = false;
+      return;
+    }
+    buttons.forEach(button => { button.disabled = true; });
+    try {
+      if (!window.motfSupabase) throw new Error("서버 연결을 확인한 뒤 다시 시도해주세요.");
+      const { error } = await window.motfSupabase.rpc("manage_my_community_item", {
+        item_type:"post", item_id:post.id, operation:"edit", new_title:nextTitle, new_body:nextBody,
+      });
+      if (error) throw error;
+      if (userId !== window.motfCurrentUserId) return dialog.close();
+      const updated = board.posts.find(item => item.id === post.id);
+      if (updated) Object.assign(updated, { title:nextTitle, body:nextBody });
+      dialog.close();
+      if (currentRoute() === "postDetail" && activePost()?.id === post.id) {
+        renderPostDetail();
+        qs("[data-edit-community-post]")?.focus({ preventScroll:true });
+      }
+      void window.motfReloadDesktopCommunity?.();
+      toast("게시글을 수정했어요.");
+    } catch (error) {
+      message.textContent = error.message || "게시글을 수정하지 못했어요. 다시 시도해주세요.";
+      message.hidden = false;
+    } finally {
+      buttons.forEach(button => { button.disabled = false; });
+    }
+  });
+  document.body.append(dialog);
+  dialog.showModal();
+}
+
 function renderPostDetail() {
   const board = activeBoard();
   const post = activePost();
@@ -4313,6 +4384,8 @@ function renderPostDetail() {
     qs("#postCommentList").innerHTML = "";
     return;
   }
+  const owned = ownsEditableBoardPost(board, post);
+  const hasComments = post.comments.length > 0;
   qs("#postDetailContent").innerHTML = `
     <div class="post-detail-body">
       ${board.id === "together" ? `<a class="text-button page-back" href="/community?section=together&amp;gathering=${encodeURIComponent(post.id)}"><i data-lucide="arrow-left"></i>모집글로 돌아가기</a>` : ""}
@@ -4324,7 +4397,9 @@ function renderPostDetail() {
       <div class="post-actions">
         ${reactionButton("post", post.id)}
         <button class="ghost-btn" type="button" data-focus-post-comment><i data-lucide="message-square"></i>댓글 ${post.comments.length}</button>
+        ${owned ? `<button class="ghost-btn" type="button" data-edit-community-post ${hasComments ? 'disabled aria-describedby="postEditRestriction"' : ''}><i data-lucide="pencil"></i>수정</button>` : ""}
       </div>
+      ${owned && hasComments ? '<small class="muted" id="postEditRestriction">댓글이 달린 글은 수정할 수 없어요.</small>' : ""}
       ${board.id === "together" ? '<p class="record-privacy-note">이 댓글은 공개됩니다. 전화번호나 계좌번호는 적지 말아주세요.</p>' : ""}
     </div>
   `;
@@ -5372,6 +5447,10 @@ document.addEventListener("click", async (event) => {
     return;
   }
 
+  if (event.target.closest("[data-edit-community-post]")) {
+    return openCommunityPostEditor(activeBoard(), activePost());
+  }
+
   const replyButton = event.target.closest("[data-reply-comment]");
   if (replyButton) {
     const input = currentRoute() === "activityDetail" ? qs("#activityCommentInput") : qs("#postCommentInput");
@@ -6073,9 +6152,13 @@ window.addEventListener("popstate", () => {
 });
 
 let communityReactionActor = "";
+window.addEventListener("motf:routechange", event => {
+  if (event.detail?.route !== "postDetail") qs("#communityPostEditor")?.close();
+});
 window.addEventListener("motf:auth-ready", async (event) => {
   const actor = event.detail?.userId || "";
   if (actor !== communityReactionActor) {
+    qs("#communityPostEditor")?.close();
     communityReactionActor = actor;
     for (const [key, summary] of communityReactions) {
       communityReactions.set(key, { ...summary, liked:false });
@@ -6083,6 +6166,7 @@ window.addEventListener("motf:auth-ready", async (event) => {
     }
     void loadCommunityReactions("post", communityBoards.flatMap(board => board.posts.map(post => post.id)));
     void loadCommunityReactions("activity", activities.map(activity => activity.id));
+    if (currentRoute() === "postDetail") renderPostDetail();
   }
   await Promise.all([loadFavoriteStaysFromDatabase(true), loadFavoriteEventsFromDatabase(true)]);
   refreshFavoriteViews();
