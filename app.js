@@ -712,12 +712,10 @@ window.motfApplyRecreationActivities = function applyRecreationActivities(rows =
     const cover = safeExternalUrl(item.cover_image_url) || images[0] || "";
     const exampleImages = [...new Set((Array.isArray(item.example_image_urls) ? item.example_image_urls : []).map(safeExternalUrl).filter(Boolean))];
     const video = safeExternalUrl(item.example_video_url) || media.find(url => recreationMediaKind(url) === "video") || "";
-    const peopleGroup = max && max <= 20 ? "small" : max && max <= 50 ? "medium" : "large";
     return {
       id: item.id,
       title: item.title,
       people: min && max ? `${min}~${max}명` : max ? `최대 ${max}명` : "인원 협의",
-      peopleGroup,
       space: spaces.includes("indoor") && spaces.includes("outdoor") ? "any" : (spaces[0] || "any"),
       mood: item.play_type || "team",
       time: item.duration_minutes ? `${item.duration_minutes}분` : "시간 협의",
@@ -1119,12 +1117,17 @@ function currentRoute() {
 }
 
 function routeFromLocation() {
+  const normalizedPath = window.location.pathname.replace(/\/+$/, "") || "/";
+  const params = new URLSearchParams(window.location.search);
+  if (normalizedPath === "/community" && params.get("section") === "recreation") {
+    window.history.replaceState({ ...window.history.state, route:"recreation" }, "", routePaths.recreation);
+    return "recreation";
+  }
   const hashRoute = window.location.hash.replace(/^#!/, "").replace("#", "");
   if (appRoutes.has(hashRoute)) return hashRoute;
-  const queryRoute = new URLSearchParams(window.location.search).get("route");
+  const queryRoute = params.get("route");
   const resolvedQueryRoute = legacyRouteAliases[queryRoute] || queryRoute;
   if (appRoutes.has(resolvedQueryRoute)) return resolvedQueryRoute;
-  const normalizedPath = window.location.pathname.replace(/\/+$/, "") || "/";
   return pathRoutes[normalizedPath] || "home";
 }
 
@@ -3998,19 +4001,9 @@ function renderCommunity() {
   refreshIcons();
 }
 
-function activityMatchesFilters(activity) {
-  const people = qs("#activityPeople")?.value || "전체";
-  const space = qs("#activitySpace")?.value || "전체";
-  return (
-    (people === "전체" || activity.peopleGroup === people) &&
-    (space === "전체" || activity.space === space || activity.space === "any")
-  );
-}
-
 function renderRecreation() {
-  const matches = activities.filter(activityMatchesFilters);
-  qs("#activityDirectory").innerHTML = matches.length
-    ? matches
+  qs("#activityDirectory").innerHTML = activities.length
+    ? activities
         .map(
           (activity) => `
         <article class="activity-card">
@@ -4037,7 +4030,7 @@ function renderRecreation() {
       `
         )
         .join("")
-    : `<div class="empty-state">조건에 맞는 레크레이션이 없습니다.</div>`;
+    : `<div class="empty-state">등록된 레크레이션이 없습니다.</div>`;
   refreshIcons();
 }
 
@@ -5696,7 +5689,6 @@ document.addEventListener("input", (event) => {
   }
   if (event.target.matches("#marketPeople")) renderStores();
   if (event.target.matches("#recommendPeople, #mealStyle, #recommendDrinkers")) renderOrderEstimate();
-  if (event.target.matches("#activityPeople, #activitySpace")) renderRecreation();
   if (event.target.matches("#reviewRatingRange")) {
     state.rating = Number(event.target.value || 10);
     renderReviews();
@@ -5771,7 +5763,6 @@ document.addEventListener("change", async (event) => {
     renderStays();
   }
   if (event.target.matches("#marketPeople")) renderStores();
-  if (event.target.matches("#activityPeople, #activitySpace")) renderRecreation();
   if (event.target.matches("#reviewTarget")) renderReviewKeywords();
 });
 

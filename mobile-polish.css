@@ -1606,7 +1606,6 @@
   /* 레크레이션 추천 작성 화면: 위 제목·'새로운 레크레이션 추천하기' 버튼·필터 숨기고 작성 폼만, 하단 메뉴 숨김(키보드와 함께 흔들림 방지) */
   #recreation.compose-mode > .back-btn,
   #recreation.compose-mode > .view-title,
-  #recreation.compose-mode > #recreationFilters,
   #recreation.compose-mode .activity-directory { display: none !important; }
   body:has(#recreation.active.compose-mode) .mobile-bottom-nav,
   body:has(#boardDetail.active.compose-mode) .mobile-bottom-nav { display: none !important; }

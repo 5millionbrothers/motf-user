@@ -59,15 +59,6 @@
     empty.hidden = !boardQuery || count > 0;
     if (!empty.textContent) empty.textContent = '검색어에 맞는 게시글이 없습니다.';
   }
-  function recreation() {
-    if (currentRoute() !== 'community' || new URLSearchParams(location.search).get('section') !== 'recreation') return;
-    const mainHeading = $('#community>.page-heading'), inner = $('#community .community-section-heading');
-    if (!mainHeading || !inner) return;
-    mainHeading.classList.add('desktop-recreation-heading');
-    const actions = $('.community-panel-actions', inner);
-    if (actions) mainHeading.append(actions);
-    inner.hidden = true;
-  }
   function merchant() {
     $$('.product-price-action').forEach(button => { button.classList.remove('primary'); });
     $$('.product-card .product-option-summary').forEach(node => {
@@ -155,7 +146,7 @@
   }
   function decorate() {
     calendar(); collapsible($('#usagePeriodFilter'), '기간 검색'); collapsible($('[data-record-filter]'), '검색·필터');
-    boardSearch(); recreation(); merchant(); homeReviews(); costs(); authNote();
+    boardSearch(); merchant(); homeReviews(); costs(); authNote();
     const cost = window.motfLocalDesign?.getCosts();
     if (cost?.tier) {
       const foot = $('#home .calculator-foot span');

@@ -275,7 +275,6 @@
 .activity-attachment-gallery { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr)); gap:10px; }
 .activity-attachment-gallery a { display:grid; place-items:center; min-width:0; aspect-ratio:4/3; background:#f4f6f1; border:1px solid var(--line); border-radius:6px; overflow:hidden; }
 .activity-attachment-gallery img { width:100%; height:100%; min-height:0; object-fit:contain; }
-.design-main #recreationFilters { grid-template-columns:repeat(2,minmax(0,282px)); }
 .design-main #activityDirectory .activity-card { min-width:0; padding:18px 20px; gap:12px; }
 #activityDirectory .activity-card-head > div { min-width:0; padding:0; overflow-wrap:anywhere; }
 #activityDirectory .activity-card-head > .pill { flex:none; }
@@ -298,7 +297,6 @@
   overflow-wrap:anywhere;
 }
 @media (max-width:699px) {
-  .design-main #recreationFilters { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .design-main #activityDirectory .activity-card { padding:14px; }
 }
 
