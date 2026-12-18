@@ -142,7 +142,7 @@
     const nights = inDate && outDate && outDate > inDate ? Math.round((new Date(outDate + 'T12:00:00') - new Date(inDate + 'T12:00:00')) / 864e5) : 1;
     const staySub = `${people ? people + '명 · ' : ''}${inDate ? `${Number(inDate.slice(5, 7))}.${Number(inDate.slice(8, 10))}(${dayName(inDate)}) ` : ''}${nights}박 기준 금액이에요`;
     setSub($('#home-stays .home-section-top > div', home), staySub);
-    setSub($('#home-market .home-section-top > div', home), '대성 공판장 · 주문 후 매장에서 픽업');
+    setSub($('#home-market .home-section-top > div', home), '대성 공판장 · 매장 픽업 · 숙소 배송 문의');
     const market = $('#home-market', home);
     if (market && !$('.rd-home-cats', market)) {
       const top = $('.home-section-top', market);
@@ -418,6 +418,7 @@
       ${chips.length ? `<div class="rd-br-chips">${chips.map((c) => `<span>${esc(c)}</span>`).join('')}</div>` : ''}`;
     const rows = [];
     if (room.description) rows.push(['공간 구성', room.description]);
+    if (room.bathroomCount) rows.push(['화장실', `${room.bathroomCount}개${room.bathroomGenderSeparated ? ' · 남녀 분리' : ''}${room.bathroomNote ? ' · ' + room.bathroomNote : ''}`]);
     if (base || max) rows.push(['인원', chips[0]]);
     rows.push(['추가 요금', Number(room.extraPersonFee) > 0 ? `기준 인원 초과 시 1인 ${won(room.extraPersonFee)} (현장 결제)` : '추가 인원 요금은 숙소에 확인해주세요.']);
     box.insertAdjacentHTML('beforeend', `<h3 class="rd-br-h">객실 세부사항</h3><dl class="rd-br-table">${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`);
@@ -434,8 +435,8 @@
   function enhanceMarket() {
     const view = $('#market'); if (!view) return;
     view.classList.toggle('rd-market', desktop.matches);
-    view.classList.toggle('rd-market-m', !desktop.matches);
-    marketHero(view);
+    view.classList.toggle('rd-market-m', false); // 휴대폰은 모바일 v3(m3-pages.js)가 그림
+    if (desktop.matches) marketHero(view); else { $('#marketIntro > .rd-mk-hero', view)?.remove(); $('#marketIntro .market-intro', view)?.classList.remove('rd-src-hidden'); }
     if (desktop.matches) {
       marketToolbar(view);
       $$('.retained-market-grid .product-card', view).forEach((card, i) => {
@@ -471,13 +472,14 @@
     hero = document.createElement('div'); hero.className = 'rd-mk-hero'; hero.dataset.key = key;
     hero.innerHTML = `<div class="rd-mk-main"><span class="rd-mk-k">${esc(eyebrow)}</span><h2 class="rd-mk-name">${esc(name)}</h2>${desc ? `<p class="rd-mk-desc">${esc(desc)}</p>` : ''}
       <div class="rd-mk-actions">${btns.map((b, i) => `<button type="button" class="rd-mk-btn${i === 0 ? ' dark' : ''}" data-rd-proxy="${allBtns.indexOf(b)}">${esc(b.textContent.trim().replace('추천 주문량 보기', '인원별 추천 주문량'))}</button>`).join('')}</div></div>
-      <div class="rd-mk-pickup"><h3>픽업 안내</h3>
-        <p><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 4l9 6.5V20H3z"/><path d="M9 20v-6h6v6"/></svg><span>주문 후 ${esc(name)}에서 직접 수령해요. 별도 배송지는 받지 않아요.</span></p>
+      <div class="rd-mk-pickup"><h3>픽업·배송 안내</h3>
+        <p><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 4l9 6.5V20H3z"/><path d="M9 20v-6h6v6"/></svg><span>주문 후 ${esc(name)}에서 픽업해요. 숙소 배송 가능 여부는 매장·배송 안내에서 확인해주세요.</span></p>
         ${alcohol ? '<p><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="12" r="2.2"/><path d="M14 10h4M14 14h4"/></svg><span>주류는 성인 인증 후 주문자 본인이 매장에서 신분증 확인 뒤 받아요.</span></p>' : ''}
         <button type="button" class="rd-mk-more" data-rd-proxy-info>매장·배송 안내 ›</button></div>`;
     hero.addEventListener('click', (e) => {
-      const p = e.target.closest('[data-rd-proxy]'); if (p) { $$('.button-row button', src)[Number(p.dataset.rdProxy)]?.click(); return; }
-      if (e.target.closest('[data-rd-proxy-info]')) $('.merchant-info-link', src)?.click();
+      const live = $('#marketIntro .market-intro') || src;
+      const p = e.target.closest('[data-rd-proxy]'); if (p) { $$('.button-row button', live)[Number(p.dataset.rdProxy)]?.click(); return; }
+      if (e.target.closest('[data-rd-proxy-info]')) ($('.merchant-info-link', live) || $('#market [data-market-info]'))?.click();
     });
     intro.prepend(hero);
   }
@@ -522,7 +524,7 @@
       view.appendChild(bar);
     }
     const { count, total } = cartInfo();
-    const text = `장바구니 ${count}개 · 픽업 대성 공판장`, tot = won(total);
+    const text = `장바구니 ${count}개 · 대성 공판장`, tot = won(total);
     if ($('.rd-cb-text', bar).textContent !== text) $('.rd-cb-text', bar).textContent = text;
     if ($('.rd-cb-total', bar).textContent !== tot) $('.rd-cb-total', bar).textContent = tot;
     const hide = !active || count === 0;
@@ -599,7 +601,7 @@
     const heading = $('.page-heading', view);
     if (heading && !$('.rd-comm-sub', heading)) $('div', heading)?.insertAdjacentHTML('beforeend', '<p class="rd-comm-sub">레크 아이디어, 함께 갈 팀, 현장 소식까지.</p>');
     if (heading && !$('.rd-comm-tabs', view)) {
-      heading.insertAdjacentHTML('afterend', `<nav class="rd-comm-tabs" aria-label="커뮤니티 메뉴"><button type="button" class="active" aria-current="page" data-community-section="">홈</button><button type="button" data-route="recreation">레크</button><button type="button" data-community-section="together">같이 가요</button><button type="button" data-rd-scroll-el="#community .retained-boards">게시판</button><button type="button" data-community-section="records">다른 MT 기록</button></nav>`);
+      heading.insertAdjacentHTML('afterend', `<nav class="rd-comm-tabs" aria-label="커뮤니티 메뉴"><button type="button" class="active" aria-current="page" data-community-section="">전체</button><button type="button" data-route="recreation">레크</button><button type="button" data-community-section="together">같이 가요</button><button type="button" data-rd-scroll-el="#community .retained-boards">게시판</button><button type="button" data-community-section="records">다른 MT 기록</button></nav>`);
     }
     if (!$(':scope > .rd-comm-main', box)) {
       const main = document.createElement('div'); main.className = 'rd-comm-main';
@@ -619,24 +621,36 @@
 
   // 모바일 홈 검색: 시안처럼 지역·체크인·체크아웃·인원 카드 (누르면 기존 검색 시트가 열림)
   function enhanceHomeMobileSearch() {
+    if (matchMedia('(max-width: 699px)').matches) return; // 모바일 v3가 대신 그림
     const btn = $('#home .home-mobile-search'); if (!btn) return;
     const val = (k) => $(`[data-value="${k}"]`, btn)?.textContent.trim() || '';
     const [cin, cout] = val('dates').split('/').map((t) => t.trim());
     const fmt = (d) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || ''); return m ? `${m[2]}.${m[3]}` : (d || '-'); };
     const wd = (d) => { const t = new Date(d + 'T00:00:00'); return isNaN(t) ? '' : `(${'일월화수목금토'[t.getDay()]})`; };
-    const html = `<div class="rd-ms-grid"><span><small>지역</small><b>${esc(val('region') || '전체')}</b></span><span><small>인원</small><b>${esc(val('people') || '-')}명</b></span><span><small>체크인</small><b>${esc(fmt(cin))}${wd(cin)}</b></span><span><small>체크아웃</small><b>${esc(fmt(cout))}${wd(cout)}</b></span></div><span class="rd-ms-go">숙소 찾기</span>`;
+    const html = `<button type="button" class="rd-ms-fields" data-rd-home-edit aria-label="검색 조건 바꾸기"><span class="rd-ms-grid"><span><small>지역</small><b>${esc(val('region') || '전체')}</b></span><span><small>인원</small><b>${esc(val('people') || '-')}명</b></span><span><small>체크인</small><b>${esc(fmt(cin))}${wd(cin)}</b></span><span><small>체크아웃</small><b>${esc(fmt(cout))}${wd(cout)}</b></span></span></button><button type="button" class="rd-ms-go" data-rd-home-go>숙소 찾기</button>`;
     let card = btn.nextElementSibling?.classList.contains('rd-msearch') ? btn.nextElementSibling : null;
-    if (!card) { card = document.createElement('button'); card.type = 'button'; card.className = 'rd-msearch'; card.setAttribute('aria-label', '숙소 검색 조건 바꾸기'); card.addEventListener('click', () => btn.click()); btn.after(card); }
+    if (!card) { card = document.createElement('div'); card.className = 'rd-msearch'; btn.after(card); }
     if (card.dataset.html !== html) { card.dataset.html = html; card.innerHTML = html; }
   }
+  // 조건 칸 → 기존 검색 창 열기 / 숙소 찾기 → 지금 조건 그대로 숙소 목록으로 (기존 검색 창의 '찾기'와 같은 처리)
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('[data-rd-home-edit]')) { $('#home .home-mobile-search')?.click(); return; }
+    if (!e.target.closest('[data-rd-home-go]')) return;
+    $('#home .home-mobile-search')?.click();
+    let tries = 0; const t = setInterval(() => {
+      const f = $('dialog[open] form[data-home-stay-search]');
+      if (f || ++tries > 20) { clearInterval(t); if (f) { const sb = $('[type=submit]', f); if (f.requestSubmit) f.requestSubmit(sb || undefined); else sb?.click(); } else go('stays'); }
+    }, 50);
+  });
 
   // 모바일 숙소 목록: 시안처럼 검색 카드 + 빠른 필터 + 큰 사진 목록 (지도는 '지도 보기'로 기존 지도 화면 그대로)
   let rdMapMode = false;
   function enhanceStaysMobile() {
+    if (matchMedia('(max-width: 699px)').matches) { document.body.classList.remove('rd-mlist', 'rd-mmap'); return; }
     const view = $('#stays'); const on = !desktop.matches && !!view && view.classList.contains('active');
     document.body.classList.toggle('rd-mlist', on && !rdMapMode);
     document.body.classList.toggle('rd-mmap', on && rdMapMode);
-    if (!on) return;
+    if (!on) { if (rdMapMode) rdMapMode = false; $('#stays .rd-full-set')?.classList.remove('rd-full-set'); return; }
     const bar = $('.mp-searchbar', view); const section = $('.split-layout > section', view);
     if (!bar || !section) return;
     if (!rdMapMode && window.mpMobile?.setSheet && !section.classList.contains('rd-full-set')) { section.classList.add('rd-full-set'); try { window.mpMobile.setSheet('full'); } catch (e) {} }
@@ -645,17 +659,18 @@
     const parts = sub.split('·').map((t) => t.trim());
     const [cin, cout] = (parts[0] || '').split(/[–~-]/).map((t) => t.trim());
     const people = parts.find((t) => /명$/.test(t)) || '-';
-    let top = bar.nextElementSibling?.classList.contains('rd-mstays') ? bar.nextElementSibling : null;
+    let top = $('.rd-mstays', view);
+    if (top && top.previousElementSibling !== bar) bar.after(top);
     if (!top) {
       top = document.createElement('div'); top.className = 'rd-mstays';
-      top.innerHTML = `<button type="button" class="rd-msearch rd-ms-open" aria-label="숙소 검색 조건 바꾸기"></button><div class="rd-mchips" role="group" aria-label="빠른 필터">${QUICK.map(([v, l]) => `<button type="button" class="rd-chip" data-rd-quick="${v}" aria-pressed="false">${l}</button>`).join('')}<button type="button" class="rd-chip rd-chip-filter" data-rd-mfilter>세부 필터</button></div>`;
+      top.innerHTML = `<div class="rd-msearch"><button type="button" class="rd-ms-fields rd-ms-open" aria-label="숙소 검색 조건 바꾸기"></button></div><div class="rd-mchips" role="group" aria-label="빠른 필터">${QUICK.map(([v, l]) => `<button type="button" class="rd-chip" data-rd-quick="${v}" aria-pressed="false">${l}</button>`).join('')}<button type="button" class="rd-chip rd-chip-filter" data-rd-mfilter>세부 필터</button></div>`;
       top.addEventListener('click', (e) => {
-        if (e.target.closest('.rd-ms-open')) $('.mp-sb-main', bar)?.click();
-        if (e.target.closest('[data-rd-mfilter]')) $('.mp-sb-filter', bar)?.click();
+        if (e.target.closest('.rd-ms-open')) $('#stays .mp-searchbar .mp-sb-main')?.click();
+        if (e.target.closest('[data-rd-mfilter]')) $('#stays .mp-searchbar .mp-sb-filter')?.click();
       });
       bar.after(top);
     }
-    const html = `<div class="rd-ms-grid"><span><small>지역</small><b>${esc(strong)}</b></span><span><small>인원</small><b>${esc(people)}</b></span><span><small>체크인</small><b>${esc(cin || '-')}</b></span><span><small>체크아웃</small><b>${esc(cout || '-')}</b></span></div><span class="rd-ms-go">숙소 찾기</span>`;
+    const html = `<span class="rd-ms-grid"><span><small>지역</small><b>${esc(strong)}</b></span><span><small>인원</small><b>${esc(people)}</b></span><span><small>체크인</small><b>${esc(cin || '-')}</b></span><span><small>체크아웃</small><b>${esc(cout || '-')}</b></span></span><span class="rd-ms-edit">검색 조건 바꾸기</span>`;
     const card = $('.rd-ms-open', top); if (card.dataset.html !== html) { card.dataset.html = html; card.innerHTML = html; }
     $$('[data-rd-quick]', top).forEach((b) => { const v = !!$(`input[data-stay-filter][value="${b.dataset.rdQuick}"]`)?.checked; if (b.getAttribute('aria-pressed') !== String(v)) b.setAttribute('aria-pressed', String(v)); });
     let head = $(':scope > .rd-mlist-head', section);

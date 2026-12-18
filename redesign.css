@@ -734,7 +734,7 @@ html body.design-main .planning-calculator svg{stroke:currentColor}
   html body.design-main .rd-b-left{display:flex;flex-direction:column;gap:14px;min-width:0}
   html body.design-main .rd-b-left .section-top{display:block!important;margin:0!important}
   html body.design-main .rd-b-left .section-top h2{font-size:28px!important;margin:4px 0 0!important}
-  html body.design-main .rd-b-left .section-top .text-button{display:none!important}
+  html body.design-main .rd-b-left .section-top .text-button{display:inline-flex!important;align-self:flex-start;color:#fff!important;font-weight:700;margin-top:6px}
   html body.design-main .rd-b-desc{margin:0;font-size:15px;color:#d9e2cf}
   html body.design-main .rd-b-tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px}
   html body.design-main .rd-b-tiles .kit-date{display:grid!important;grid-template-columns:1fr;gap:8px!important;margin:0!important}
@@ -957,7 +957,6 @@ html body.design-main #community .board-preview-posts>*{padding:4px 0!important}
   html body.design-main #market.rd-market-m .product-quick-actions .mt-save-action.saved,html body.design-main #market.rd-market-m .product-quick-actions .mt-save-action[aria-pressed="true"]{background:var(--rd-deep)!important;color:#fff!important;border-color:var(--rd-deep)!important}
   html body.design-main #market.rd-market-m .product-card .home-card-title{font-size:16px!important}
   html body.design-main #market.rd-market-m .product-card .home-price{font-size:18px!important}
-  html body.design-main #market.rd-market-m .product-review-summary{display:none!important}
 }
 html body.design-main #market #marketIntro .market-intro.rd-src-hidden,html body.design-main #market .rd-src-hidden.rd-src-hidden{display:none!important}
 html body.design-main #market.rd-market-m .product-quick-actions .mt-save-action>*{display:none!important}
@@ -1071,3 +1070,153 @@ html body.design-main .rd-msearch{display:none}
   html body.design-main .mt-project-hero .button-row>button{width:auto!important;flex:none!important;height:40px!important;min-height:40px!important;padding:0 14px!important;font-size:14px!important}
   html body.design-main .rd-mt-card{padding:18px 16px!important}
 }
+@media (max-width:699px){
+  html body.design-main .rd-msearch{cursor:default}
+  html body.design-main .rd-ms-fields{display:block;width:100%;padding:0;border:0;background:none;text-align:left;font:inherit;color:var(--rd-ink);cursor:pointer}
+  html body.design-main .rd-ms-grid{display:grid!important}
+  html body.design-main button.rd-ms-go{width:100%;border:0;cursor:pointer;font:inherit;font-size:16px;font-weight:800}
+  html body.design-main .rd-ms-edit{display:flex;align-items:center;justify-content:center;height:44px;margin-top:8px;border-radius:12px;background:var(--rd-soft);color:var(--rd-ink);font-size:15px;font-weight:700}
+}
+
+/* =====================================================================
+   모바일 세부 화면 v3 (699px 이하) — 기존 기능·반응형 동작은 그대로, 배치·버튼만 모바일답게
+   ===================================================================== */
+@media (max-width:699px){
+  /* --- 공통: 헤더 --- */
+  html body.design-main .site-header{border-bottom:1px solid var(--rd-line)!important}
+  html body.design-main .header-actions{gap:2px!important}
+  html body.design-main .header-actions .rd-account{width:38px!important;height:38px!important;min-width:38px!important;padding:0!important;border-radius:50%!important;justify-content:center}
+  html body.design-main .header-actions .rd-account .rd-account-label{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  /* --- 공통: 뒤로가기 --- */
+  html body.design-main .view>.back-btn,html body.design-main .view>.mp-back{display:inline-flex!important;align-items:center;gap:4px;height:40px!important;min-height:0!important;padding:0!important;margin:6px 0 2px!important;border:0!important;background:none!important;box-shadow:none!important;color:var(--rd-sub)!important;font-size:15px!important;font-weight:600!important}
+  html body.design-main .view>.back-btn svg,html body.design-main .view>.mp-back svg{width:18px;height:18px}
+  /* --- 공통: 페이지 제목 --- */
+  html body.design-main .view>.page-heading,html body.design-main .view .page-heading.compact{display:flex!important;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 12px;margin:8px 0 18px!important;padding:0!important}
+  html body.design-main .view .page-heading h1{font-size:24px!important;line-height:1.25!important;letter-spacing:-.02em;margin:0!important}
+  html body.design-main .view .page-heading p{font-size:14.5px!important;margin:4px 0 0!important;color:var(--rd-sub)!important}
+  html body.design-main .view .page-heading>.primary-btn,html body.design-main .view .page-heading>.secondary-btn,html body.design-main .view .page-heading>div>.primary-btn{height:40px!important;min-height:40px!important;padding:0 14px!important;font-size:14px!important;border-radius:11px!important;flex:none}
+  /* --- 공통: 빈 화면 --- */
+  html body.design-main .empty-state,html body.design-main .community-empty{border:0!important;background:var(--rd-soft)!important;border-radius:16px!important;padding:36px 20px!important;text-align:center!important;color:var(--rd-sub)!important;font-size:15px!important;line-height:1.6}
+  /* --- 공통: 하단 정보 --- */
+  html body.design-main .site-footer{padding:28px 16px calc(var(--mp-bottom,81px) + 28px)!important;gap:14px!important}
+  html body.design-main .site-footer .footer-brand strong{font-size:15px!important}
+  html body.design-main .site-footer .footer-brand span{font-size:13px!important}
+  html body.design-main .site-footer .footer-links{display:flex!important;flex-wrap:wrap;gap:6px 16px!important}
+  html body.design-main .site-footer .footer-links button{font-size:13px!important;padding:0!important;min-height:0!important;height:auto!important;background:none!important;border:0!important}
+  html body.design-main .site-footer address{font-size:12.5px!important;line-height:1.65!important}
+  html body.design-main .site-footer .footer-instagram,html body.design-main .site-footer .footer-contact-links a{height:36px!important;min-height:36px!important;font-size:13px!important;padding:0 12px!important;border-radius:10px!important}
+  html body.design-main .site-footer .footer-contact-links{display:flex;gap:8px;flex-wrap:wrap}
+
+  /* --- 상품 상세 --- */
+  html body.design-main #productDetail .mp-product-photos{background:var(--rd-soft)!important;border-radius:0 0 22px 22px!important;margin:0 -16px!important;overflow:hidden}
+  html body.design-main #productDetail .mp-product-photos img{mix-blend-mode:multiply}
+  html body.design-main #productDetail .info-panel{padding:20px 0 8px!important;border:0!important;box-shadow:none!important;background:none!important}
+  html body.design-main #productDetail .mp-product-head{margin:0 0 4px!important;font-size:13px!important;font-weight:700;color:var(--rd-olive)!important}
+  html body.design-main #productDetail .info-panel>h1{font-size:25px!important;line-height:1.3!important;margin:0 0 6px!important;letter-spacing:-.02em}
+  html body.design-main #productDetail .info-panel>p:not(.price):not(.mp-product-head){font-size:15px!important;color:var(--rd-sub)!important;margin:0 0 18px!important}
+  html body.design-main #productDetail .product-variant-fieldset{border:0!important;padding:0!important;margin:0 0 16px!important}
+  html body.design-main #productDetail .product-variant-fieldset legend{font-size:14px!important;font-weight:700;margin-bottom:8px!important;padding:0}
+  html body.design-main #productDetail .product-variant-options{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px!important}
+  html body.design-main #productDetail .product-variant-options>button{display:flex!important;flex-direction:column;align-items:flex-start!important;gap:2px;height:auto!important;min-height:64px!important;padding:12px 14px!important;border:1px solid var(--rd-line2)!important;border-radius:14px!important;background:#fff!important;text-align:left}
+  html body.design-main #productDetail .product-variant-options>button[aria-checked="true"],html body.design-main #productDetail .product-variant-options>button.active,html body.design-main #productDetail .product-variant-options>button[aria-pressed="true"]{border:2px solid var(--rd-ink)!important;background:var(--rd-soft)!important;padding:11px 13px!important}
+  html body.design-main #productDetail .product-variant-options>button>*{font-size:15px!important}
+  html body.design-main #productDetail .info-panel>.price{font-size:28px!important;font-weight:800!important;margin:4px 0 16px!important;letter-spacing:-.02em}
+  html body.design-main #productDetail .mp-product-facts{margin:0 0 14px!important;padding:4px 16px!important;border-radius:14px!important;background:var(--rd-soft)!important;border:0!important}
+  html body.design-main #productDetail .mp-product-facts>div{padding:10px 0!important;border-color:var(--rd-line)!important;font-size:14px!important}
+  html body.design-main #productDetail .mp-qty-row,html body.design-main #productDetail .product-order-total{display:flex!important;align-items:center;justify-content:space-between;padding:12px 0!important;border:0!important;border-top:1px solid var(--rd-line)!important;margin:0!important}
+  html body.design-main #productDetail .mp-qty-row>span,html body.design-main #productDetail .product-order-total>span{font-size:15px!important;font-weight:700}
+  html body.design-main #productDetail .product-order-total strong{font-size:20px!important;font-weight:800}
+  html body.design-main #productDetail .adult-purchase-notice{margin:8px 0 0!important;border-radius:14px!important;border:0!important;background:#f6efe2!important;padding:14px 16px!important}
+  html body.design-main #productDetail .adult-purchase-notice strong{font-size:14.5px!important}
+  html body.design-main #productDetail .adult-purchase-notice p{font-size:13.5px!important}
+  html body.design-main #productDetail .product-information-section{padding:24px 0!important;border-top:8px solid var(--rd-soft)!important;margin:0 -16px!important;padding-left:16px!important;padding-right:16px!important}
+  html body.design-main #productDetail .product-information-section h2,html body.design-main #productDetail #productReviewsSection h2{font-size:19px!important;font-weight:800!important}
+  html body.design-main #productDetail #productReviewsSection{border-top:8px solid var(--rd-soft)!important;margin:0 -16px!important;padding:24px 16px!important}
+  /* 하단 구매 바: [MT] [장바구니 담기] [바로 구매] */
+  html body.design-main .mp-product-bar{display:grid!important;grid-template-columns:48px 1fr 1.15fr!important;gap:8px!important;padding:10px 16px calc(10px + env(safe-area-inset-bottom))!important;background:#fff!important;border-top:1px solid var(--rd-line)!important}
+  html body.design-main .mp-product-bar>button{height:50px!important;min-height:50px!important;border-radius:13px!important;font-size:15.5px!important;font-weight:800!important;margin:0!important;width:auto!important}
+  html body.design-main .mp-product-bar .mp-pb-mt{position:relative;padding:0!important;border:1px solid var(--rd-line2)!important;background:#fff!important;color:transparent!important;overflow:hidden}
+  html body.design-main .mp-product-bar .mp-pb-mt>*{opacity:0!important;position:absolute!important}
+  html body.design-main .mp-product-bar .mp-pb-mt::before{content:"";position:absolute;inset:0;margin:auto;width:18px;height:20px;background:var(--rd-ink);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Cpath d='M19 21l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Cpath d='M19 21l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z'/%3E%3C/svg%3E") center/contain no-repeat}
+  html body.design-main .mp-product-bar .mp-pb-mt[aria-pressed="true"],html body.design-main .mp-product-bar .mp-pb-mt.saved,html body.design-main .mp-product-bar .mp-pb-mt.active{background:var(--rd-deep)!important;border-color:var(--rd-deep)!important}
+  html body.design-main .mp-product-bar .mp-pb-mt[aria-pressed="true"]::before,html body.design-main .mp-product-bar .mp-pb-mt.saved::before,html body.design-main .mp-product-bar .mp-pb-mt.active::before{background:#fff}
+  html body.design-main .mp-product-bar .mp-pb-cart{background:#fff!important;color:var(--rd-ink)!important;border:1px solid var(--rd-line2)!important}
+  html body.design-main .mp-product-bar .mp-pb-buy{background:var(--rd-ink)!important;color:#fff!important;border:0!important}
+
+  /* --- 예약 --- */
+  html body.design-main #booking .checkout-form .page-heading h1{font-size:20px!important}
+  html body.design-main #booking .preparation-context{margin:0 0 14px!important}
+  html body.design-main #booking .rd-booking-room{border:0!important;padding:0!important;background:none!important}
+  html body.design-main #booking .rd-br-photos{border-radius:16px;overflow:hidden}
+  html body.design-main #booking .form-grid{display:grid!important;grid-template-columns:1fr 1fr!important;gap:14px 10px!important;align-items:end}
+  html body.design-main #booking .form-grid>label:nth-child(3),html body.design-main #booking .form-grid>label:nth-child(6){grid-column:1/-1}
+  html body.design-main #booking .form-grid small{display:block;margin-top:6px;font-size:12.5px!important;line-height:1.5}
+  html body.design-main #booking .checkout-form>label,html body.design-main #booking .rd-grid3{margin-top:14px!important}
+  html body.design-main #booking .checkout-benefits,html body.design-main #cart .checkout-benefits{border:1px solid var(--rd-line)!important;background:#fff!important;border-radius:16px!important;padding:16px!important;margin:20px 0!important}
+  html body.design-main #booking .checkout-legal-notice,html body.design-main #cart .checkout-legal-notice{background:var(--rd-soft)!important;border:0!important;border-radius:14px!important;padding:14px 16px!important;font-size:13px!important;line-height:1.6}
+  html body.design-main #booking .checkout-service-period{font-size:13px!important;color:var(--rd-sub)!important}
+
+  /* --- 장바구니 --- */
+  html body.design-main #cart .cart-page-title h1{font-size:24px!important}
+  html body.design-main #cart .summary-panel{border:0!important;box-shadow:none!important;padding:0!important;background:none!important;margin-top:8px!important}
+  html body.design-main #cart .summary-panel>h2{font-size:19px!important;font-weight:800;margin:20px 0 12px!important}
+  html body.design-main #cart .summary-panel>label{margin-bottom:12px!important}
+  html body.design-main #cart .cart-list .empty-state{padding:28px 20px!important}
+
+  /* --- 내 MT 목록 --- */
+  html body.design-main .mt-directory-head{display:flex!important;flex-direction:column;align-items:stretch!important;gap:14px!important;margin:8px 0 20px!important}
+  html body.design-main .mt-directory-head h1{font-size:24px!important;margin:0!important}
+  html body.design-main .mt-directory-head p{font-size:14.5px!important;margin:4px 0 0!important}
+  html body.design-main .mt-directory-head>.primary-btn{height:50px!important;border-radius:13px!important;font-size:16px!important}
+  html body.design-main .mt-directory-tools{display:flex!important;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid var(--rd-line);margin:0 0 16px!important}
+  html body.design-main .mt-directory-tabs{display:flex!important;overflow-x:auto;scrollbar-width:none;gap:2px!important;flex:1;min-width:0;border:0!important}
+  html body.design-main .mt-directory-tabs::-webkit-scrollbar{display:none}
+  html body.design-main .mt-directory-tabs>button{flex:none;white-space:nowrap;padding:12px 10px!important;font-size:15px!important;border:0!important;border-bottom:2px solid transparent!important;border-radius:0!important;background:none!important;color:var(--rd-sub)!important;margin-bottom:-1px}
+  html body.design-main .mt-directory-tabs>button.active{color:var(--rd-ink)!important;border-bottom-color:var(--rd-ink)!important;font-weight:800}
+  html body.design-main .mt-directory-tools>.secondary-btn{flex:none;height:34px!important;min-height:34px!important;padding:0 10px!important;font-size:13px!important;border-radius:9px!important}
+  html body.design-main .mt-project-cards{display:flex!important;flex-direction:column;gap:12px!important}
+  html body.design-main .mt-project-card{display:grid!important;grid-template-columns:1fr;gap:12px!important;padding:18px!important;border:1px solid var(--rd-line)!important;border-radius:18px!important;background:#fff!important;text-align:left;box-shadow:none!important}
+  html body.design-main .mt-project-card-icon{display:none!important}
+  html body.design-main .mt-project-card-copy{display:flex!important;flex-direction:column;gap:3px}
+  html body.design-main .mt-project-card-copy small{font-size:12.5px!important;color:var(--rd-olive)!important;font-weight:700}
+  html body.design-main .mt-project-card-copy strong{font-size:19px!important;font-weight:800}
+  html body.design-main .mt-project-card-copy span{font-size:14px!important;color:var(--rd-sub)!important}
+  html body.design-main .mt-project-card-budget{display:grid!important;grid-template-columns:auto 1fr;align-items:baseline;gap:2px 10px;padding-top:12px!important;border-top:1px solid var(--rd-line)!important;margin:0!important}
+  html body.design-main .mt-project-card-budget small{font-size:13px!important;color:var(--rd-sub)}
+  html body.design-main .mt-project-card-budget strong{font-size:18px!important;font-weight:800;justify-self:end}
+  html body.design-main .mt-project-card-budget>span{grid-column:1/-1;font-size:13px!important;color:var(--rd-sub)!important}
+
+  /* --- 내 MT 상세 --- */
+  html body.design-main .mt-candidate-card .button-row{display:flex!important;flex-wrap:wrap!important;gap:6px!important}
+  html body.design-main .mt-candidate-card .button-row>*{flex:1 1 auto!important;min-width:0!important;white-space:nowrap;height:38px!important;min-height:38px!important;font-size:13.5px!important;padding:0 10px!important}
+  html body.design-main .mt-compare-grid>.mt-candidate-card{flex:0 0 82%!important;max-width:300px}
+
+  /* --- 마이페이지 --- */
+  html body.design-main .mypage-hub{display:flex!important;flex-direction:column;gap:0!important;border:1px solid var(--rd-line);border-radius:18px;overflow:hidden;background:#fff}
+  html body.design-main .mypage-menu-card{border:0!important;border-top:1px solid var(--rd-line)!important;border-radius:0!important;box-shadow:none!important;padding:16px 18px!important;min-height:0!important;background:#fff!important;gap:12px!important}
+  html body.design-main .mypage-menu-card:first-child{border-top:0!important}
+  html body.design-main .mypage-menu-card strong{font-size:16px!important}
+  html body.design-main .mypage-menu-card span{font-size:13px!important;color:var(--rd-sub)!important}
+  html body.design-main .mypage-logout-btn{height:36px!important;min-height:36px!important;font-size:13.5px!important;padding:0 12px!important}
+
+  /* --- 커뮤니티 세부(레크·게시판) --- */
+  html body.design-main #recreation .page-heading,html body.design-main #boardDetail .page-heading{align-items:flex-end}
+}
+@media (max-width:699px){
+  html body.design-main #myMt .mt-project-card.mt-directory-item{display:grid!important;grid-template-columns:minmax(0,1fr)!important;position:relative;padding:18px!important;border-radius:18px!important}
+  html body.design-main #myMt .mt-project-card.mt-directory-item>*{grid-column:1!important;grid-row:auto!important;width:auto!important}
+  html body.design-main #myMt .mt-project-card.mt-directory-item>:last-child:not(.mt-project-card-budget):not(.mt-project-card-copy){position:absolute!important;top:20px;right:16px;width:16px!important;height:16px}
+  html body.design-main #myMt .mt-project-card-copy{padding-right:24px}
+  html body.design-main #mypage .mypage-hub{display:flex!important;flex-direction:column;gap:0!important;border:1px solid var(--rd-line);border-radius:18px;overflow:hidden;background:#fff}
+  html body.design-main #mypage .mypage-hub .mypage-menu-card{border:0!important;border-top:1px solid var(--rd-line)!important;border-radius:0!important;padding:16px!important}
+  html body.design-main #mypage .mypage-hub .mypage-menu-card:first-child{border-top:0!important}
+  html body.design-main #mypage .mypage-hub .mypage-menu-card>svg{width:40px!important;height:40px!important;padding:10px;background:var(--rd-soft)!important;color:var(--rd-olive)!important}
+  html body.design-main #productDetail .mp-product-photos{border:0!important;border-radius:20px!important;margin:8px 0 0!important}
+}
+@media (max-width:699px){
+  html body.design-main #booking .rd-br-chips{display:flex!important;flex-wrap:wrap;gap:6px!important}
+  html body.design-main #booking .rd-br-chips>span{margin:0!important}
+  html body.design-main #booking .rd-br-stay{margin:14px 0 2px!important}
+  html body.design-main #booking .rd-br-room{font-size:21px!important;margin:0 0 10px!important}
+}
+@media (max-width:699px){html body.design-main #booking .rd-booking-room .rd-br-chips{flex-direction:row!important;align-items:flex-start}html body.design-main #booking .rd-booking-room .rd-br-chips>span{width:auto!important;display:inline-flex!important}}
