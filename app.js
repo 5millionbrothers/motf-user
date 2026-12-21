@@ -3220,7 +3220,8 @@ function syncStaySearchPanel(container = document) {
       setDateInputValue(input, values[field]);
     }
     if (field === "region") input.value = values.region;
-    if (field === "people") input.value = values.people;
+    // 인원은 직접 입력 중인 칸이면 덮어쓰지 않음(지우고 다시 쓸 수 있게). 입력을 마치면(change) 정리된 값으로 맞춤
+    if (field === "people" && input !== document.activeElement) input.value = values.people;
   });
 }
 
@@ -5754,6 +5755,7 @@ document.addEventListener("change", async (event) => {
   if (event.target.matches("[data-stay-search-field]")) {
     applyStaySearchField(event.target.dataset.staySearchField, event.target.value);
     syncStaySearchPanel();
+    if (event.target.dataset.staySearchField === "people") event.target.value = staySearchValues().people;
     if (currentRoute() === "stays") renderStays();
     if (currentRoute() === "booking") renderBooking();
     return;

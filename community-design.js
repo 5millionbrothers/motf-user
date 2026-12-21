@@ -75,9 +75,57 @@
     const posts=key==='records'?records.slice(0,2).map(row=>({id:row.id,title:row.title,createdAt:row.date})):((communityBoards.find(board=>board.id===key)?.posts)||[]).slice().sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt))).slice(0,2);
     return `<article class="community-board-preview"><button class="board-preview-heading" ${key==='records'?'data-community-section="records"':`data-board-id="${key}"`}>${icon(symbol)}<strong>${title}</strong>${icon('chevron-right')}</button><p>${description}</p><div class="board-preview-posts">${posts.map(post=>`<button ${key==='records'?`data-local-record="${post.id}"`:`data-post-id="${post.id}"`}><span>${esc(post.title)}</span><time>${post.createdAt?relativeTime(post.createdAt):''}</time></button>`).join('')||'<span class="board-preview-empty">아직 올라온 글이 없어요.</span>'}</div></article>`;
   }
+
+  /* ===== PC(700px 이상) 커뮤니티: 리디자인(데모) 구성. 휴대폰은 아래 기존 화면 그대로 ===== */
+  const pcMedia=matchMedia('(min-width: 700px)');
+  const isPC=()=>pcMedia.matches;
+  const GAME_TYPES=[['icebreak','아이스브레이킹'],['team','팀 대항'],['solo','개인전']];
+  const moodKey=mood=>mood==='icebreak'?'icebreak':mood==='team'?'team':'solo';
+  const gameTypeLabel=mood=>GAME_TYPES.find(([key])=>key===moodKey(mood))[1];
+  ui.gameType='전체';
+  const pcTabs=current=>`<nav class="pcc-tabs" aria-label="커뮤니티 메뉴">${[['home','홈','data-community-section=""'],['recreation','레크','data-route="recreation"'],['together','같이 가요','data-community-section="together"'],['boards','게시판','data-pcc-boards'],['records','다른 MT 기록','data-community-section="records"']].map(([key,label,attr])=>`<button type="button" ${attr} class="${key===current?'on':''}" ${key===current?'aria-current="page"':''}>${label}</button>`).join('')}</nav>`;
+  const pcHead=(current,title='커뮤니티',caption='레크 아이디어, 함께 갈 팀, 대성리 현장 소식까지.')=>`<header class="pcc-head"><h1>${title}</h1><p>${caption}</p>${pcTabs(current)}</header>`;
+  const pcSide=()=>`<aside class="pcc-side" aria-label="준비 도구"><section class="pcc-card"><h2>인원별 추천 주문량</h2><p>참여 인원과 식사 스타일을 넣으면 고기·주류·음료를 얼마나 사면 될지 알려드려요.</p><button type="button" class="pcc-more" data-local-meal>계산해보기 ›</button></section><section class="pcc-card"><h2>MT 실전 정보</h2><p>대성리 교통·픽업·편의시설처럼 현장에서 필요한 정보를 한곳에서 확인하세요.</p><button type="button" class="pcc-more" data-board-id="field-info">자세히 보기 ›</button></section><section class="pcc-card"><h2>다른 MT 기록</h2><p>비슷한 인원·예산의 MT는 어떻게 준비했을까요?</p><button type="button" class="pcc-more" data-community-section="records">기록 둘러보기 ›</button></section></aside>`;
+  const pcEmpty=text=>`<p class="pcc-empty">${esc(text)}</p>`;
+  function pcGames(limit){
+    const types=GAME_TYPES.filter(([key])=>activities.some(game=>moodKey(game.mood)===key));
+    const list=activities.filter(game=>ui.gameType==='전체'||gameTypeLabel(game.mood)===ui.gameType).slice(0,limit);
+    const chips=`<div class="pcc-chips" role="group" aria-label="레크 종류">${['전체',...types.map(([,label])=>label)].map(label=>`<button type="button" class="pcc-chip ${ui.gameType===label?'on':''}" data-pcc-game="${label}" aria-pressed="${ui.gameType===label}">${label}</button>`).join('')}</div>`;
+    return {chips,cards:list.length?`<div class="pcc-games">${list.map(game=>`<button type="button" class="pcc-game" data-activity-id="${esc(game.id)}"><span class="pcc-tag ${moodKey(game.mood)==='team'?'beige':moodKey(game.mood)==='solo'?'blue':''}">${gameTypeLabel(game.mood)}</span><b>${esc(game.title)}</b><span class="pcc-game-note">${esc(game.note||'')}</span><span class="pcc-game-meta">${esc(game.people)} · ${esc(game.time)}</span></button>`).join('')}</div>`:pcEmpty(activities.length?'이 종류의 레크가 아직 없어요.':'공개된 레크레이션을 준비하고 있어요.')};
+  }
+  function pcGatherings(limit){
+    const list=gatherings.filter(row=>ui.gatheringType==='전체'||row.type===ui.gatheringType).slice(0,limit);
+    const chips=`<div class="pcc-chips" role="group" aria-label="모집 종류">${['전체','합동 MT','인원 모집','취향 MT'].map(value=>`<button type="button" class="pcc-chip ${ui.gatheringType===value?'on':''}" data-local-gathering-type="${value}" aria-pressed="${ui.gatheringType===value}">${value}</button>`).join('')}</div>`;
+    return chips+(list.length?`<div class="pcc-gatherings">${list.map(row=>`<article class="pcc-gathering"><div class="pcc-g-top"><span class="pcc-tag ${row.status==='closed'?'mute':''}">${row.status==='closed'?'모집 마감':'모집 중'}</span><span class="pcc-g-type">${esc(row.type)}</span><span class="pcc-g-seats">${esc(row.seats||'')}</span></div><button type="button" class="pcc-g-title" data-local-gathering="${esc(row.id)}">${esc(row.title)}</button><p class="pcc-g-meta">${esc(row.start)} ~ ${esc(row.end)} · ${esc(row.region||'')} · ${row.budget?'1인 예상 '+won(row.budget)+'원':'예산 협의'}</p></article>`).join('')}</div>`:pcEmpty(loading?'모집 글을 불러오고 있어요.':'아직 등록된 모집 글이 없어요. 첫 글을 올려보세요.'));
+  }
+  function pcBoard([title,description,,key]){
+    const posts=key==='records'?records.slice(0,1).map(row=>({id:row.id,title:row.title,createdAt:row.date})):((communityBoards.find(board=>board.id===key)?.posts)||[]).slice().sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt))).slice(0,1);
+    const open=key==='records'?'data-community-section="records"':`data-board-id="${key}"`;
+    return `<div class="pcc-board"><div class="pcc-board-top"><b>${title}</b><button type="button" class="pcc-more" ${open}>더보기 ›</button></div><p class="pcc-board-desc">${description}</p>${posts.length?posts.map(post=>`<button type="button" class="pcc-board-post" ${key==='records'?`data-local-record="${esc(post.id)}"`:`data-post-id="${esc(post.id)}"`}><span>${esc(post.title)}</span><time>${post.createdAt?relativeTime(post.createdAt):''}</time></button>`).join(''):'<p class="pcc-board-post none">아직 올라온 글이 없어요.</p>'}</div>`;
+  }
+  function pcHome(boards){
+    const g=pcGames(8);
+    return `${pcHead('home')}<div class="pcc-split"><div class="pcc-main">
+      <section class="pcc-sec"><div class="pcc-sec-h"><div><h2>추천 레크레이션</h2><p>처음 만난 사이도, 늘 보던 사이도 즐겁게.</p></div><div class="pcc-acts"><button type="button" class="pcc-btn line" data-recommend-game>레크 추천하기</button><button type="button" class="pcc-more" data-route="recreation">전체 보기 ›</button></div></div>${g.chips}${g.cards}</section>
+      <section class="pcc-sec"><div class="pcc-sec-h"><div><h2>같이 가요</h2><p>합동 MT, 취향 모임도. 함께할 사람을 찾아보세요.</p></div><div class="pcc-acts"><button type="button" class="pcc-btn dark" data-new-gathering>모집 글쓰기</button><button type="button" class="pcc-more" data-community-section="together">전체 보기 ›</button></div></div>${pcGatherings(3)}</section>
+      <section class="pcc-sec" id="pccBoards"><div class="pcc-sec-h"><div><h2>게시판</h2></div></div><div class="pcc-boards">${boards.map(pcBoard).join('')}</div></section>
+    </div>${pcSide()}</div>`;
+  }
+  function pcSectionPage(current,title,caption,body){return `${pcHead(current,title,caption)}<div class="pcc-split"><div class="pcc-main">${body}</div>${pcSide()}</div>`;}
+  function pcRender(host,boards){
+    let html;
+    if(ui.record) html=pcSectionPage('records','다른 MT 기록','비슷한 인원과 예산의 MT, 숙소부터 장보기·레크까지.',`<div class="pcc-detail">${recordDetail()}</div>`);
+    else if(ui.gathering) html=pcSectionPage('together','같이 가요','합동 MT, 취향 모임도. 함께할 사람을 찾아보세요.',`<div class="pcc-detail">${gatheringDetail()}</div>`);
+    else if(ui.section==='records') html=pcSectionPage('records','다른 MT 기록','비슷한 인원과 예산의 MT, 숙소부터 장보기·레크까지.',`<div class="pcc-records">${recordsPage()}</div>`);
+    else if(ui.section==='together') html=pcSectionPage('together','같이 가요','합동 MT, 취향 모임도. 함께할 사람을 찾아보세요.',`<section class="pcc-sec first"><div class="pcc-sec-h"><div><h2>모집 글</h2><p>모집 중인 MT와 모임이에요.</p></div><div class="pcc-acts"><button type="button" class="pcc-btn dark" data-new-gathering>모집 글쓰기</button></div></div>${pcGatherings(200)}</section>${myGatheringList()}`);
+    else html=pcHome(boards);
+    host.innerHTML=html;host.classList.add('pcc-on');
+  }
   function render(){renderMeal();if(currentRoute()!=='community')return;const host=$('#community');host.classList.add('detail-app');const boards=[['나눔장터','남는 준비물을 같은 지역 MT 팀과 나누거나 양도해요.','package-open','market-share'],['대결신청','다른 MT 팀과 함께 족구·피구·레크 대결을 즐겨요.','flag','match'],['현장 정보','교통·픽업·편의시설처럼 현장에서 필요한 정보를 나눠요.','map-pin','field-info'],['다른 MT 기록','비슷한 인원·예산의 MT는 어떻게 준비했을까요?','notebook-tabs','records']];
     const recreationActions=`<button class="secondary" data-recommend-game>${icon('plus')} 레크 추천하기</button><button class="text-button" data-route="recreation">더보기 ${icon('arrow-up-right')}</button>`;
     const gatheringActions=`<button class="secondary" data-new-gathering>${icon('plus')} 모집 글쓰기</button><button class="text-button" data-community-section="together">더보기 ${icon('arrow-up-right')}</button>`;
+    if(isPC()){pcRender(host,boards);if(loadError)host.insertAdjacentHTML('beforeend','<div class="community-empty">일부 커뮤니티 정보를 불러오지 못했습니다. <button class="text-button" data-community-retry>다시 시도</button></div>');refreshIcons();window.motfLocalDesign?.adapt();return;}
+    host.classList.remove('pcc-on');
     host.innerHTML=ui.record?recordDetail():ui.gathering?gatheringDetail():ui.section==='records'?recordsPage():ui.section==='together'?`${heading('같이 가요')}<section class="community-section-page">${back()}<div class="community-section-heading"><h2>같이 가요</h2><button class="primary" data-new-gathering>모집 글쓰기</button></div>${gatheringList()}${myGatheringList()}</section>`:`${heading('커뮤니티')}<div class="retained-community"><div class="retained-community-tools"><section class="retained-tool community-recreation"><div class="catalog-count"><strong>추천 레크레이션</strong><div class="community-panel-actions">${recreationActions}</div></div><p class="community-panel-caption">처음 만난 사이도, 늘 보던 사이도 즐겁게.</p>${gameList()}</section><section class="retained-tool community-together"><div class="catalog-count"><strong>같이 가요</strong><div class="community-panel-actions">${gatheringActions}</div></div><p class="community-panel-caption">합동 MT, 취향 모임도. 함께할 사람을 찾아보세요.</p>${gatheringList()}</section></div><section class="retained-boards"><h2>게시판</h2><div>${boards.map(boardPreview).join('')}</div></section></div>`;
     if(loadError)host.insertAdjacentHTML('beforeend','<div class="community-empty">일부 커뮤니티 정보를 불러오지 못했습니다. <button class="text-button" data-community-retry>다시 시도</button></div>');refreshIcons();window.motfLocalDesign?.adapt();}
   async function load(force=false) {
@@ -146,6 +194,8 @@
   document.addEventListener('click',async event=>{
     const button=event.target.closest('button');if(!button)return;
     if(button.hasAttribute('data-community-section'))return go(button.dataset.communitySection);
+    if(button.hasAttribute('data-pcc-game')){ui.gameType=button.dataset.pccGame;render();return;}
+    if(button.hasAttribute('data-pcc-boards')){if(currentRoute()!=='community'||ui.section||ui.record||ui.gathering){go('');setTimeout(()=>$('#pccBoards')?.scrollIntoView({behavior:'smooth',block:'start'}),120);}else $('#pccBoards')?.scrollIntoView({behavior:'smooth',block:'start'});return;}
     if(button.hasAttribute('data-local-gathering-type')){ui.gatheringType=button.dataset.localGatheringType;render();return;}
     if(button.hasAttribute('data-local-record'))return go('records',{record:button.dataset.localRecord});
     if(button.hasAttribute('data-local-gathering'))return go('together',{gathering:button.dataset.localGathering});
@@ -207,5 +257,6 @@
   });
   window.motfCommunityDesign={render,load,mountSharing};window.addEventListener('motf:routechange',event=>{if(event.detail?.preserveDesignDialogs)return;dialog.close();mealDialog.close();if(event.detail?.route==='community'){locationState();render();load();}});window.addEventListener('popstate',()=>{locationState();render();});window.addEventListener('motf:auth-ready',()=>load(true));
   const market=$('#marketIntro');new MutationObserver(()=>{const body=$('.market-intro-body',market);if(body&&!$('[data-local-meal]',body))body.insertAdjacentHTML('beforeend','<button class="text-button" data-local-meal>'+icon('calculator')+' 추천 주문량 보기</button>');}).observe(market,{childList:true,subtree:true});
+  pcMedia.addEventListener('change',()=>{if(currentRoute()==='community')render();});
   renderMeal();setTimeout(load,600);
 })();
