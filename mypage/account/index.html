@@ -5,6 +5,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <base href="/" />
+    <script>window.__motfPC=matchMedia("(min-width:700px)").matches;</script>
     <!-- motf:metadata:start -->
     <title>계정 관리 | 모티프(moTF)</title>
     <meta name="description" content="모티프(moTF)에서 MT 숙소 예약과 장보기, 레크레이션과 예결산까지 한 번에 준비하세요. 대학 MT·워크숍·수련회를 위한 단체 여행 준비 플랫폼입니다." />
@@ -46,9 +47,9 @@
     <link rel="stylesheet" href="/desktop-ui.css?v=20261116-market-combined" />
     <link rel="stylesheet" href="/desktop-replies.css?v=20261116" />
     <link rel="stylesheet" href="/launch.css?v=20261116" />
-    <link rel="stylesheet" href="/redesign.css?v=20261214-rd6" />
-    <link rel="stylesheet" href="/m3.css?v=20261218-m3b" />
-    <link rel="stylesheet" href="/pcr.css?v=20261221-w1" />
+    <script>if(window.__motfPC)document.write('<link rel="stylesheet" href="/redesign.css?v=20261214-rd6" />')</script>
+    <script>if(window.__motfPC)document.write('<link rel="stylesheet" href="/m3.css?v=20261218-m3b" />')</script>
+    <script>if(window.__motfPC)document.write('<link rel="stylesheet" href="/pcr.css?v=20261222-w2" />')</script>
   </head>
   <body data-current-route="home">
     <div class="motf-loading-overlay" id="motfLoadingOverlay" role="status" aria-live="polite" aria-label="페이지를 불러오는 중입니다">
@@ -1257,7 +1258,7 @@
     <script src="nicepay.js?v=20261030-card-bank"></script>
     <script src="stay-booking-window.js?v=20261119"></script>
     <script src="stay-refund-policy.js?v=20261119-settlement-polish"></script>
-    <script src="app.js?v=20261221-h1"></script>
+    <script>document.write(window.__motfPC?'<script src="app.js?v=20261222-m1"><\/script>':'<script src="/legacy-m/app.js?v=20261222-m1"><\/script>')</script>
     <script src="budget-model.js?v=20261119-settlement-polish"></script>
     <script src="budget-export.js?v=20261119-settlement-polish"></script>
     <script src="/identity-flow.js?v=20261117-auth-rooms"></script>
@@ -1274,7 +1275,7 @@
     <script src="desktop-model.js?v=20261116-market-combined"></script>
     <script src="local-home-templates.js?v=20261116-desktop"></script>
     <script src="local-design.js?v=20261125-content-mt"></script>
-    <script src="community-design.js?v=20261221-c1"></script>
+    <script>document.write(window.__motfPC?'<script src="community-design.js?v=20261221-c1"><\/script>':'<script src="/legacy-m/community-design.js?v=20261207-recreation"><\/script>')</script>
     <script src="/mt-workflow-model.js?v=20261113-recent"></script>
     <script src="mt-selection.js?v=20261130-mt-stays"></script>
     <script src="product-reviews.js?v=20261116-market-combined"></script>
@@ -1293,9 +1294,9 @@
       </div>
     </dialog>
 <script src="/site-contact.js?v=20261117-inbox"></script>
-    <script src="/redesign.js?v=20261214-rd6"></script>
-    <script src="/m3.js?v=20261218-m3b"></script>
-    <script src="/pcr.js?v=20261221-w1"></script>
-    <script src="/m3-pages.js?v=20261218-m3b"></script>
+    <script>if(window.__motfPC)document.write('<script src="/redesign.js?v=20261214-rd6"><\/script>')</script>
+    <script>if(window.__motfPC)document.write('<script src="/m3.js?v=20261218-m3b"><\/script>')</script>
+    <script>if(window.__motfPC)document.write('<script src="/pcr.js?v=20261222-w2"><\/script>')</script>
+    <script>if(window.__motfPC)document.write('<script src="/m3-pages.js?v=20261218-m3b"><\/script>')</script>
 </body>
 </html>

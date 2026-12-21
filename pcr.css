@@ -635,13 +635,19 @@ html body #chat .chat-room-header>div{flex-wrap:nowrap!important;align-items:cen
 html body #chat .chat-room-header .business-phone{flex:0 0 auto!important;margin:0 0 0 auto!important}
 }
 
-/* ===================== PC 본문 폭 통일 (리디자인 기준: 1280 안 좌우 여백 max(32px,4vw)) ===================== */
+/* ===================== PC 본문 폭 통일 =====================
+   큰 화면에서도 옆이 많이 비지 않게 본문 최대 1440, 좌우 여백 clamp(24px,3vw,56px).
+   머리 메뉴·맨 아래 정보·모든 화면 본문이 같은 선에 맞춰짐 */
 @media (min-width: 700px) {
-html body{--c-pad:max(32px,4vw)}
-html body header.site-header{max-width:none!important;padding-left:max(var(--c-pad),calc((100% - 1280px)/2 + var(--c-pad)))!important;padding-right:max(var(--c-pad),calc((100% - 1280px)/2 + var(--c-pad)))!important}
-html body footer.site-footer{max-width:none!important;width:auto!important;padding-left:max(var(--c-pad),calc((100% - 1280px)/2 + var(--c-pad)))!important;padding-right:max(var(--c-pad),calc((100% - 1280px)/2 + var(--c-pad)))!important}
-html body main>.view:not(#home){width:calc(100% - 2*var(--c-pad))!important;max-width:calc(1280px - 2*var(--c-pad))!important;margin-left:auto!important;margin-right:auto!important;box-sizing:border-box}
+html body{--c-pad:clamp(24px,3vw,56px);--c-max:1440px}
+html body header.site-header{width:auto!important;max-width:none!important;margin:0!important;padding-left:max(var(--c-pad),calc((100% - var(--c-max))/2))!important;padding-right:max(var(--c-pad),calc((100% - var(--c-max))/2))!important;box-sizing:border-box}
+html body footer.site-footer{width:auto!important;max-width:none!important;margin-left:0!important;margin-right:0!important;padding-left:max(var(--c-pad),calc((100% - var(--c-max))/2))!important;padding-right:max(var(--c-pad),calc((100% - var(--c-max))/2))!important;box-sizing:border-box}
+html body main>.view:not(#home){width:calc(100% - 2*var(--c-pad))!important;max-width:var(--c-max)!important;margin-left:auto!important;margin-right:auto!important;box-sizing:border-box}
 html body main>.view:not(#home) .wrap{width:auto!important;max-width:none!important;padding-left:0!important;padding-right:0!important}
-html body #home>.wrap,html body #home>*>.wrap,html body #home .wrap{width:calc(100% - 2*var(--c-pad))!important;max-width:calc(1280px - 2*var(--c-pad))!important;margin-left:auto!important;margin-right:auto!important;padding-left:0!important;padding-right:0!important;box-sizing:border-box}
-html body #home #home-calculator .pch-budget.wrap{width:calc(100% - 2*var(--c-pad))!important}
+html body #home .wrap{width:calc(100% - 2*var(--c-pad))!important;max-width:var(--c-max)!important;margin-left:auto!important;margin-right:auto!important;padding-left:0!important;padding-right:0!important;box-sizing:border-box}
+}
+@media (min-width: 700px) {
+html body main>.view>.preparation-context{margin:20px 0 0!important}
+html body main>.view>.preparation-context .context-switch{height:34px!important;padding:0 12px!important;border:1px solid var(--c-line2)!important;border-radius:17px!important;background:#fff!important;font-size:13px!important;font-weight:700!important;color:var(--c-sub)!important;box-shadow:none!important}
+html body #myMt #mtProjectDirectory,html body #chat{padding-top:16px!important}
 }

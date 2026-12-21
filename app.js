@@ -6175,6 +6175,7 @@ window.motfStayDateBounds = stayDateBounds;
   initializeStaySearchDefaults();
   try {
     await loadPaymentConfig();
+    if (document.readyState === "loading") await new Promise((resolve) => document.addEventListener("DOMContentLoaded", resolve, { once: true }));
     const handledPaymentRedirect = await handleTossRedirect();
     if (!handledPaymentRedirect) {
       navigate(routeFromLocation(), { record: false, updateHistory: false });

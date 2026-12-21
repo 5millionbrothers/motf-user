@@ -172,9 +172,6 @@
     const join = $('[data-join-mt-invite]', dir), make = $('[data-create-mt-project]', dir);
     if (join && join.parentElement !== acts) acts.appendChild(keep(join));
     if (make && make.parentElement !== acts) acts.appendChild(keep(make));
-    // 개인/단체 준비 전환은 탭 줄 오른쪽에 작게
-    const ctx = $(':scope > .preparation-context', view);
-    if (ctx && tools && ctx.parentElement !== tools) tools.appendChild(keep(ctx));
     // 탭에 개수
     const all = (typeof mtProjectList === 'function') ? mtProjectList() : [];
     // 카드: 위쪽 사진 + 상태 + 이름 + 일정 + 후보 수
@@ -283,12 +280,11 @@
 
   // ===================== 채팅 (PC) =====================
   function chat(view) {
-    const head = $(':scope > .page-heading', view), ctx = $(':scope > .preparation-context', view);
+    const head = $(':scope > .page-heading', view);
     if (head) {
       const h1 = $('h1', head); if (h1 && h1.textContent !== '채팅') h1.textContent = '채팅';
       const box = $(':scope>div', head);
       if (box && !$('.pct-cap', box)) { const p = document.createElement('p'); p.className = 'pct-cap'; p.dataset.pcrMade = '1'; p.textContent = '숙소·장보기 사장님, 모티프 고객센터와 나눈 대화를 한곳에서 확인해요.'; box.appendChild(p); }
-      if (ctx && ctx.parentElement !== head) head.appendChild(keep(ctx));
     }
     const list = $('#chatList', view);
     if (list) {
