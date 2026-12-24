@@ -1,9 +1,19 @@
 (() => {
   const $ = (selector, root=document) => root.querySelector(selector);
   const esc = escapeHtml;
-  window.motfServiceRegions = ['가평','대성리'];
+  window.motfServiceRegions ??= [];
+  let ordered;
+  function syncCatalog(){
+    const available=window.motfCatalogRegionNames;
+    if(!ordered || !available)return;
+    window.motfServiceRegions=ordered.filter(name=>available.includes(name));
+    regions();
+  }
+  window.addEventListener('motf:catalog-regions',syncCatalog);
+  window.motfRegionSyncReady=true;
   let targets = state.reviewTargets || [];
   function regions() {
+    if (!ordered || !window.motfCatalogRegionNames) return;
     const names = window.motfServiceRegions;
     document.querySelectorAll('#stayRegion,#mtEditRegion,select[data-stay-search-field="region"]').forEach(select => {
       if (!select.options) return;
@@ -25,8 +35,8 @@
   async function loadRegions() {
     if (!window.motfSupabase) return;
     const {data,error} = await window.motfSupabase.from('service_regions').select('name,sort_order').eq('is_active',true).order('sort_order').order('name');
-    if (!error && Array.isArray(data)) window.motfServiceRegions = data.map(item => item.name);
-    regions();
+    ordered = !error && Array.isArray(data) ? data.map(item => item.name) : window.motfCatalogRegionNames;
+    syncCatalog();
   }
   function reviewNudge() {
     document.querySelectorAll('.review-write-nudge').forEach(node => node.remove());
@@ -52,6 +62,6 @@
   let scheduled = false;
   new MutationObserver(() => { if (!scheduled) { scheduled=true; requestAnimationFrame(() => { scheduled=false; regions(); }); } }).observe(document.querySelector('main') || document.body,{childList:true,subtree:true});
   loadRegions().catch(error => console.warn('지역 목록을 불러오지 못했습니다.',error.message));
-  regions(); reviewNudge();
+  syncCatalog(); reviewNudge();
   matchMedia('(min-width:1024px)').addEventListener('change',regions);
 })();

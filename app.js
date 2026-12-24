@@ -472,6 +472,8 @@ const state = {
   favoriteEventsLoadedForUser: "",
 };
 
+window.motfCatalogRegionNames = null;
+window.motfServiceRegions = [];
 window.motfApplyCatalog = function applyCatalog(nextStays, nextStores, options = {}) {
   const route = currentRoute();
   if (Array.isArray(nextStays)) {
@@ -482,6 +484,11 @@ window.motfApplyCatalog = function applyCatalog(nextStays, nextStores, options =
       ...stay,
       region: normalizeStayRegion(stay.region, stay.distance),
     }));
+    window.motfCatalogRegionNames = [...new Set(stays.flatMap(stay =>
+      Array.isArray(stay.regions) ? stay.regions : [stay.region]
+    ).filter(name => name && name !== "지역 미정"))];
+    if (!window.motfRegionSyncReady) window.motfServiceRegions = window.motfCatalogRegionNames;
+    window.dispatchEvent(new Event("motf:catalog-regions"));
     const regionSelect = qs("#stayRegion");
     if (regionSelect) {
       const selectedRegion = regionSelect.value;
