@@ -1,4 +1,13 @@
 (function connectSiteContact() {
+  const form = document.getElementById('partnerInquiryForm');
+  if (form) {
+    const start = document.createElement('a');
+    start.href = 'https://www.motfowner.co.kr/owner/partners/index.html';
+    start.className = 'primary-btn';
+    start.textContent = '숙소 직접 등록하기';
+    start.style.marginBottom = '18px';
+    form.before(start);
+  }
   document.addEventListener('submit', async event => {
     const form = event.target.closest('[data-site-contact-form]');
     if (!form) return;

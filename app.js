@@ -2176,6 +2176,7 @@ function renderStayDetail() {
   const stayReviews = matchingStayReviews(stay);
   const reviewSummary = stayReviewSummary(stay);
   const fullIntro = hideBathroomMentions(stay.fullIntro || stay.intro);
+  const policy = stay.rooms?.[0]?.detailSections?.stayPolicy;
   qs("#stayDetailContent").innerHTML = `
     <section class="stay-detail-top">
       <div>
@@ -2252,6 +2253,8 @@ function renderStayDetail() {
       </section>
       <section class="info-panel stay-policy-panel">
         <h2>환불 및 규칙</h2>
+        ${policy ? `<p>${escapeHtml(policy.kind || "숙소")} · 입실 ${escapeHtml(policy.checkin)} / 퇴실 ${escapeHtml(policy.checkout)}</p>
+          ${policy.notice ? `<p style="white-space:pre-line">${escapeHtml(policy.notice)}</p>` : ""}` : ""}
         ${stayRefundDetails(stay)}
       </section>
     </div>
@@ -2388,7 +2391,7 @@ function renderRoomDetail() {
           `정원 ${room.capacity}`,
           rateBlocked ? selectedPrice : `선택 일정 기본 숙박비 ${selectedPrice}`,
           roomFeatures.length ? `객실 장점: ${roomFeatures.slice(0, 3).join(" · ")}` : "객실 구성은 예약 전 사장님에게 확인해주세요.",
-          "체크인 15:00 이후, 체크아웃 11:00 이전",
+          `체크인 ${escapeHtml(room.detailSections?.stayPolicy?.checkin || "15:00")} 이후, 체크아웃 ${escapeHtml(room.detailSections?.stayPolicy?.checkout || "11:00")} 이전`,
         ])}
       </section>
       <section class="info-panel">
