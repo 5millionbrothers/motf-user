@@ -75,7 +75,7 @@
   function enhanceHeader() {
     const header = $('.site-header'); if (!header) return;
     const brand = $('.brand', header);
-    if (brand && !$('.rd-wordmark', brand)) brand.insertAdjacentHTML('beforeend', '<span class="rd-wordmark">모티프</span>');
+    if (brand && !$('.rd-wordmark', brand)) brand.insertAdjacentHTML('beforeend', '<span class="rd-wordmark"><b>moTF</b><small>모티프</small></span>');
     // 메뉴 순서: 숙소 · 장보기 · 내 MT · 커뮤니티 · MOriginal (기존 버튼을 옮기기만 함)
     const nav = $('.site-nav', header);
     if (nav && !nav.dataset.rdOrdered) {
@@ -130,7 +130,7 @@
       const span = $('span', btn); if (!span || btn.dataset.rdReview === span.textContent) return;
       const empty = /\(0\)\s*$/.test(span.textContent.trim());
       btn.classList.toggle('rd-empty', empty);
-      if (empty && btn.closest('.home-stay-card')) { btn.classList.add('rd-new'); span.innerHTML = '<b>새 숙소</b>첫 리뷰를 기다리고 있어요'; }
+      if (empty && btn.closest('.home-stay-card')) { btn.classList.add('rd-new'); span.innerHTML = '첫 리뷰를 기다리고 있어요'; }
       btn.dataset.rdReview = span.textContent;
     });
     // 섹션 부제: 인원·날짜 기준 / 픽업 안내
@@ -142,7 +142,6 @@
     const nights = inDate && outDate && outDate > inDate ? Math.round((new Date(outDate + 'T12:00:00') - new Date(inDate + 'T12:00:00')) / 864e5) : 1;
     const staySub = `${people ? people + '명 · ' : ''}${inDate ? `${Number(inDate.slice(5, 7))}.${Number(inDate.slice(8, 10))}(${dayName(inDate)}) ` : ''}${nights}박 기준 금액이에요`;
     setSub($('#home-stays .home-section-top > div', home), staySub);
-    setSub($('#home-market .home-section-top > div', home), '대성 공판장 · 매장 픽업 · 숙소 배송 문의');
     const market = $('#home-market', home);
     if (market && !$('.rd-home-cats', market)) {
       const top = $('.home-section-top', market);
@@ -183,16 +182,19 @@
   const num = (t) => Number(String(t || '').replace(/[^\d]/g, '')) || 0;
   function reviewChip(el) {
     if (!el || el.dataset.rdReview === el.textContent) return;
-    if (/\(0\)\s*$/.test(el.textContent.trim())) { el.classList.add('rd-review-new'); el.innerHTML = '<b>새 숙소</b><span class="rd-rv-sub">첫 리뷰를 기다리고 있어요</span>'; }
+    if (/\(0\)\s*$/.test(el.textContent.trim())) { el.classList.add('rd-review-new'); el.innerHTML = '<span class="rd-rv-sub">첫 리뷰를 기다리고 있어요</span>'; }
     el.dataset.rdReview = el.textContent;
   }
-  const QUICK = [['barbecue', '바베큐'], ['pool', '수영장'], ['karaoke', '노래방'], ['field', '운동장'], ['parking', '주차']];
+  const QUICK = [['barbecue', '바베큐'], ['pool', '수영장'], ['karaoke', '노래방'], ['field', '운동장'], ['parking', '주차'], ['screen','TV/화면'], ['pickup','픽업']];
   function enhanceStays() {
     const view = $('#stays'); if (!view) return;
     view.classList.toggle('rd-stays', desktop.matches);
     const form = $('#stayFilters');
     if (desktop.matches && form && form.parentElement && !$('.rd-stay-chips', view)) {
       form.insertAdjacentHTML('afterend', `<div class="rd-stay-chips" role="group" aria-label="빠른 필터">${QUICK.map(([v, l]) => `<button type="button" class="rd-chip" data-rd-quick="${v}" aria-pressed="false">${l}</button>`).join('')}</div>`);
+      const chips = $('.rd-stay-chips', view);
+      const toggle = $('[data-toggle-stay-filters]', form);
+      if (toggle) chips.append(toggle);
     }
     $$('[data-rd-quick]', view).forEach((b) => { const on = !!$(`input[data-stay-filter][value="${b.dataset.rdQuick}"]`)?.checked; if (b.getAttribute('aria-pressed') !== String(on)) b.setAttribute('aria-pressed', String(on)); });
     const ask = $('.page-heading [data-open-chat]', view);
@@ -515,20 +517,7 @@
     return { count, total };
   }
   function updateCartBar() {
-    const view = $('#market'); if (!view) return;
-    const active = view.classList.contains('active');
-    let bar = $('.rd-cartbar', view);
-    if (!bar) {
-      bar = document.createElement('div'); bar.className = 'rd-cartbar';
-      bar.innerHTML = '<span class="rd-cb-text"></span><strong class="rd-cb-total"></strong><button type="button" class="rd-cb-go" data-route="cart">주문하기</button>';
-      view.appendChild(bar);
-    }
-    const { count, total } = cartInfo();
-    const text = `장바구니 ${count}개 · 대성 공판장`, tot = won(total);
-    if ($('.rd-cb-text', bar).textContent !== text) $('.rd-cb-text', bar).textContent = text;
-    if ($('.rd-cb-total', bar).textContent !== tot) $('.rd-cb-total', bar).textContent = tot;
-    const hide = !active || count === 0;
-    if (bar.hidden !== hide) bar.hidden = hide;
+    enhanceHeader();
   }
 
   let sheet = null, sheetState = null;
@@ -536,7 +525,6 @@
     const found = typeof findProduct === 'function' ? findProduct(productId) : null; if (!found) return false;
     const variants = (typeof productVariants === 'function' ? productVariants(found.product) : [found.product]).filter(Boolean);
     const rules = typeof productOrderRules === 'function' ? productOrderRules(found.product) : { minimum: 1, step: 1, unit: '개' };
-    if (variants.length < 2 && rules.minimum <= 1) return false; // 옵션이 없으면 바로 담기(기존 동작)
     if (!sheet) {
       sheet = document.createElement('dialog'); sheet.className = 'rd-sheet';
       sheet.innerHTML = `<form method="dialog" class="rd-sheet-body"><div class="rd-sh-head"><img alt=""><div><strong></strong><span></span></div><button type="submit" value="cancel" class="rd-sh-x" aria-label="닫기">✕</button></div>
@@ -555,7 +543,7 @@
     sheetState = { productId: found.product.id, variants, qty: 0, rules };
     renderSheet(true); sheet.showModal(); return true;
   }
-  function clampSheet(v) { const r = sheetState.rules; const n = Math.round((Number(v) || r.minimum) / r.step) * r.step; return Math.max(r.minimum, Math.min(1000, n)); }
+  function clampSheet(v) { return normalizeProductQuantity(findProduct(sheetState.productId).product, v); }
   function renderSheet(reset) {
     const f = findProduct(sheetState.productId); if (!f) return; const p = f.product;
     const r = typeof productOrderRules === 'function' ? productOrderRules(p) : { minimum: 1, step: 1, unit: '개' };
@@ -569,7 +557,7 @@
   }
   document.addEventListener('click', (e) => {
     if (!desktop.matches) return; // 휴대폰은 기존 모바일 창을 그대로 사용
-    const t = e.target.closest('.retained-market-grid .product-cart-action, .retained-market-grid [data-add-product]');
+    const t = e.target.closest('.home-cart-add, .retained-market-grid .product-cart-action, .retained-market-grid [data-add-product]');
     if (!t) return;
     if (openOptionSheet(t.dataset.addProduct || t.dataset.productId)) { e.preventDefault(); e.stopImmediatePropagation(); }
   }, true);

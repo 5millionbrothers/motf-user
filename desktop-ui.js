@@ -135,8 +135,8 @@
     const key = 'motf.desktop.market-guide.20261116';
     if (!node.dataset.desktopGuide) {
       node.dataset.desktopGuide = 'true';
-      node.addEventListener('cancel', event => event.preventDefault());
-      node.addEventListener('click', event => { if(event.target === node || event.target.closest('[data-close-motf-dialog]')) {event.preventDefault();event.stopImmediatePropagation();} }, true);
+      // Only confirmation marks the guide as seen.
+      node.querySelector('[data-close-motf-dialog]')?.addEventListener('click', () => node.close());
       $('form',node).addEventListener('submit', () => { sessionStorage.setItem(key,'1'); });
     }
     if (currentRoute() === 'market' && !sessionStorage.getItem(key) && !node.open) { node.showModal(); refreshIcons(); }

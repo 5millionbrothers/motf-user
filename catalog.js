@@ -1,6 +1,10 @@
 (function loadPublicCatalog() {
   const client = window.motfSupabase;
-  if (!client || typeof window.motfApplyCatalog !== "function") return;
+  if (typeof window.motfApplyCatalog !== "function") return;
+  if (!client) {
+    window.motfApplyCatalog([], [], { error: true });
+    return;
+  }
 
   const stayFallback = "https://images.unsplash.com/photo-1564013799919-ab600027ffc6?auto=format&fit=crop&w=1200&q=82";
   const marketFallback = "https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=1200&q=82";
@@ -285,5 +289,8 @@
       .map((business) => buildStore(business, offerings.filter((item) => item.business_id === business.id), disclosureResult || {})));
 
     window.motfApplyCatalog(stays, stores);
-  })();
+  })().catch(error => {
+    console.warn("제휴처 목록을 불러오지 못했습니다.",error);
+    window.motfApplyCatalog([], [], { error: true });
+  });
 })();

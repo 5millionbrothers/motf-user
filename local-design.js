@@ -31,12 +31,13 @@
       create:card.banner_action==='create_mt', organization:card.banner_action==='create_organization', target:target(card.link_url),
     }));
     const selected=new Set(cards.map(card=>target(card.link_url).event));
-    return [{kind:'내 MT',title:'흩어진 MT 준비,\n우리 공간에 모아봐요.',description:'숙소 후보와 장보기, 예산을 함께 정리해요.',button:'내 MT 만들기',image:'design/mt-prep.jpg',theme:'guide',create:true},{kind:'우리 단체',title:'올해의 준비가,\n다음 총무의 시작이 되도록.',description:'학생회·동아리·모임의 MT 기록과 담당자를 한곳에서 관리하세요.',button:'우리 단체 만들기',image:'design/mt-prep.jpg',theme:'guide',organization:true},...cards.map(card=>({kind:card.placement==='card_news'?'CARD NEWS':'모티프 소식',title:card.title,description:card.subtitle||'',button:card.link_label||'자세히 보기',image:card.image_url,theme:'original',target:target(card.link_url)})),...state.platformEvents.filter(event=>!['draft','cancelled','completed'].includes(effectiveEventStatus(event))&&!selected.has(String(event.id))).slice(0,5).map(event=>({kind:'MOriginal',title:event.title,description:event.short_description||'',button:'프로그램 보기',image:event.poster_url,theme:'original',target:{event:String(event.id)}}))];
+    const rankedPhoto=()=>stays.find(stay=>stay.image && !state.catalogLoading)?.image || 'design/mt-prep.jpg';
+    return [{kind:'내 MT',title:'숙소 후보부터 회비까지,\n우리 MT를 한곳에서',description:'숙소 후보와 장보기, 예산을 함께 정리해요.',button:'내 MT 만들기',image:rankedPhoto(),theme:'guide',create:true},{kind:'우리 단체',title:'올해의 준비가,\n다음 총무의 시작이 되도록.',description:'학생회·동아리·모임의 MT 기록과 담당자를 한곳에서 관리하세요.',button:'우리 단체 만들기',image:'design/mt-prep.jpg',theme:'guide',organization:true},...cards.map(card=>({kind:card.placement==='card_news'?'CARD NEWS':'모티프 소식',title:card.title,description:card.subtitle||'',button:card.link_label||'자세히 보기',image:card.image_url,theme:'original',target:target(card.link_url)})),...state.platformEvents.filter(event=>!['draft','cancelled','completed'].includes(effectiveEventStatus(event))&&!selected.has(String(event.id))).slice(0,5).map(event=>({kind:'MOriginal',title:event.title,description:event.short_description||'',button:'프로그램 보기',image:event.poster_url,theme:'original',target:{event:String(event.id)}}))];
   }
   function context(){
     const signature=stays.map(stay=>[stay.id,stay.displayOrder,stay.discoveryWeight,stay.isFeatured].join(':')).join('|');
     if(signature!==rankSignature){rankSignature=signature;rankedIds=(window.motfRankStayExposure?window.motfRankStayExposure(stays,'home'):stays).slice(0,4).map(stay=>stay.id);}
-    const ranked=rankedIds.map(id=>stays.find(stay=>stay.id===id)).filter(Boolean);
+    const ranked=state.catalogLoading?[]:rankedIds.map(id=>stays.find(stay=>stay.id===id)).filter(Boolean);
     const products=homeMarketProducts().map(({product,store})=>({...product,storeName:catalogLabel(store.name),name:catalogLabel(product.name),unit:catalogLabel(product.unit||''),image:esc(product.image)}));
     const posts=communityBoards.flatMap(board=>board.posts.map(post=>({...post,board}))).sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt))).slice(0,2);
     return {state:draft,budgetStep:step,stays:ranked.map(stay=>({id:stay.id,name:catalogLabel(stay.name),region:catalogLabel(stay.region),badge:catalogLabel(stay.amenities?.[0]||'단체 숙소'),maxPeople:stay.maxPeople||'문의',rooms:stay.roomCount||stay.rooms?.length||0,bathLabel:stay.bathCount?'화장실 '+stay.bathCount+'개':'화장실 수 확인 필요',price:estimateMtStayCost(stay).total,image:esc(stay.image)})),pageProducts:()=>products,homePosts:posts.map(post=>({id:post.id,author:esc(post.authorName||'익명'),time:relativeTime(post.createdAt),label:esc(post.board.title),title:esc(post.title),symbol:'messages-square'})),homePromos:slides.map(slide=>({...slide,title:esc(slide.title),description:esc(slide.description),kind:esc(slide.kind),button:esc(slide.button),image:esc(slide.image.startsWith('design/')?'assets/'+slide.image:slide.image)})),HomeStudy:{promo:slideIndex,isMobile:()=>innerWidth<700},regions:window.motfServiceRegions || ['가평','대성리']};
@@ -53,7 +54,13 @@
     const host=$('#homeLocalBanner');if(!host)return;
     if(!slides.length){host.hidden=true;host.replaceChildren();return;}
     host.hidden=false;
-    host.innerHTML=templates.homeEditorial();const slide=slides[slideIndex];const promo=$('.home-promo',host);promo.className=`home-promo theme-${slide.theme}`;
+    const next=document.createElement('template');
+    next.innerHTML=templates.homeEditorial();
+    const old=$('.home-promo',host);
+    if(old) old.replaceWith(next.content.querySelector('.home-promo'));
+    else host.replaceChildren(next.content);
+    const slide=slides[slideIndex],promo=$('.home-promo',host);
+    promo.className=`home-promo theme-${slide.theme}`;
     const image=$('.home-promo-visual img',host);image.src=slide.image.startsWith('design/')?'assets/'+slide.image:slide.image;
     const button=$('.home-promo-copy .text-button',host);button.removeAttribute('data-action');button.removeAttribute('data-page');if(slide.create)button.dataset.createMtProject='';else if(slide.organization)button.dataset.localOrganization='';else if(slide.target?.event){if(state.platformEvents.some(event=>String(event.id)===slide.target.event&&!['draft','cancelled'].includes(event.status)))button.dataset.eventId=slide.target.event;else button.dataset.route='events';}else if(slide.target?.url){const link=document.createElement('a');link.className=button.className;link.innerHTML=button.innerHTML;link.href=slide.target.url;link.target='_blank';link.rel='noopener noreferrer';button.replaceWith(link);}else button.dataset.route=slide.target?.route||'events';
     refreshIcons();
@@ -65,7 +72,7 @@
     const homeTemplates=motfLocalTemplates({...context(),state:{...draft,people:selectedStayPeople()}});
     $('#homeLocalStays').innerHTML=homeTemplates.homeStays();$('#homeLocalMarket').innerHTML=homeTemplates.homeMarket();$('#homeLocalCommunity').innerHTML=templates.homeCommunity();
     if(!stays.length)$('#homeLocalStays .home-stay-grid').innerHTML=`<div class="page-empty">${state.catalogLoading?'숙소를 불러오고 있어요.':state.catalogError?'숙소 정보를 불러오지 못했습니다. 잠시 후 다시 시도해주세요.':'공개된 숙소를 준비하고 있어요.'}</div>`;
-    if(!stores.some(store=>store.products.length))$('#homeLocalMarket .home-product-grid').innerHTML='<div class="page-empty">공개된 상품을 준비하고 있어요.</div>';
+    if(!$('#homeLocalMarket .home-product-card'))$('#homeLocalMarket .home-product-grid').innerHTML=`<div class="page-empty">${state.catalogLoading?'상품을 불러오고 있어요.':state.catalogError?'상품 정보를 불러오지 못했습니다. 잠시 후 다시 시도해주세요.':'공개된 상품을 준비하고 있어요.'}</div>`;
     if(!context().homePosts.length)$('#homeLocalCommunity .home-posts').innerHTML='<div class="page-empty"><h3>함께 나누는 MT 이야기</h3><button class="text-button" data-route="community">커뮤니티 둘러보기 '+icon('arrow-right')+'</button></div>';
     wire(home);banner();clearTimeout(timer);const times=state.homepageCards.flatMap(card=>[card.starts_at,card.ends_at]).filter(Boolean).map(Date.parse).filter(time=>time>Date.now());if(times.length)timer=setTimeout(render,Math.min(2147483000,Math.min(...times)-Date.now()+100));
     update();

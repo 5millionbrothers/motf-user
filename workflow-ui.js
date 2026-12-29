@@ -5,18 +5,27 @@
   let ordered;
   function syncCatalog(){
     const available=window.motfCatalogRegionNames;
-    if(!ordered || !available)return;
-    window.motfServiceRegions=ordered.filter(name=>available.includes(name));
+    if(ordered === undefined || !available)return;
+    window.motfServiceRegions=ordered ? ordered.filter(name=>available.includes(name)) : available;
     regions();
   }
   window.addEventListener('motf:catalog-regions',syncCatalog);
   window.motfRegionSyncReady=true;
   let targets = state.reviewTargets || [];
   function regions() {
-    if (!ordered || !window.motfCatalogRegionNames) return;
+    if (ordered === undefined || !window.motfCatalogRegionNames) return;
     const names = window.motfServiceRegions;
     document.querySelectorAll('#stayRegion,#mtEditRegion,select[data-stay-search-field="region"]').forEach(select => {
       if (!select.options) return;
+      if (select.matches?.('#stayRegion, [data-stay-search-field="region"]')) {
+        select.disabled = !names.length;
+        if (!names.length) {
+          if (!select.querySelector('[data-empty-region]')) select.innerHTML = '<option data-empty-region value="" disabled selected>지역 없음</option>';
+          select.selectedIndex=0;
+          delete select.dataset.serviceRegions;
+          return;
+        }
+      }
       const signature = names.join('|');
       if (select.dataset.serviceRegions === signature && [...select.options].map(option=>option.value).join('|') === signature) return;
       const previous = select.value;
@@ -33,9 +42,9 @@
     }
   }
   async function loadRegions() {
-    if (!window.motfSupabase) return;
+    if (!window.motfSupabase) { ordered=null; syncCatalog(); return; }
     const {data,error} = await window.motfSupabase.from('service_regions').select('name,sort_order').eq('is_active',true).order('sort_order').order('name');
-    ordered = !error && Array.isArray(data) ? data.map(item => item.name) : window.motfCatalogRegionNames;
+    ordered = !error && Array.isArray(data) ? data.map(item => item.name) : null;
     syncCatalog();
   }
   function reviewNudge() {
@@ -61,7 +70,7 @@
   window.addEventListener('motf:auth-ready',() => { if (!window.motfCurrentUserId) { targets=[]; reviewNudge(); } });
   let scheduled = false;
   new MutationObserver(() => { if (!scheduled) { scheduled=true; requestAnimationFrame(() => { scheduled=false; regions(); }); } }).observe(document.querySelector('main') || document.body,{childList:true,subtree:true});
-  loadRegions().catch(error => console.warn('지역 목록을 불러오지 못했습니다.',error.message));
+  loadRegions().catch(error => { ordered=null; syncCatalog(); console.warn('지역 목록을 불러오지 못했습니다.',error.message); });
   syncCatalog(); reviewNudge();
   matchMedia('(min-width:1024px)').addEventListener('change',regions);
 })();

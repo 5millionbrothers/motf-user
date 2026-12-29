@@ -118,6 +118,7 @@
     else if(ui.gathering) html=pcSectionPage('together','같이 가요','합동 MT, 취향 모임도. 함께할 사람을 찾아보세요.',`<div class="pcc-detail">${gatheringDetail()}</div>`);
     else if(ui.section==='records') html=pcSectionPage('records','다른 MT 기록','비슷한 인원과 예산의 MT, 숙소부터 장보기·레크까지.',`<div class="pcc-records">${recordsPage()}</div>`);
     else if(ui.section==='together') html=pcSectionPage('together','같이 가요','합동 MT, 취향 모임도. 함께할 사람을 찾아보세요.',`<section class="pcc-sec first"><div class="pcc-sec-h"><div><h2>모집 글</h2><p>모집 중인 MT와 모임이에요.</p></div><div class="pcc-acts"><button type="button" class="pcc-btn dark" data-new-gathering>모집 글쓰기</button></div></div>${pcGatherings(200)}</section>${myGatheringList()}`);
+    else if(ui.section==='boards') html=pcSectionPage('boards','게시판','관심 있는 주제를 골라보세요.',`<div class="pcc-boards">${boards.map(pcBoard).join('')}</div>`);
     else html=pcHome(boards);
     host.innerHTML=html;host.classList.add('pcc-on');
   }
@@ -195,7 +196,7 @@
     const button=event.target.closest('button');if(!button)return;
     if(button.hasAttribute('data-community-section'))return go(button.dataset.communitySection);
     if(button.hasAttribute('data-pcc-game')){ui.gameType=button.dataset.pccGame;render();return;}
-    if(button.hasAttribute('data-pcc-boards')){if(currentRoute()!=='community'||ui.section||ui.record||ui.gathering){go('');setTimeout(()=>$('#pccBoards')?.scrollIntoView({behavior:'smooth',block:'start'}),120);}else $('#pccBoards')?.scrollIntoView({behavior:'smooth',block:'start'});return;}
+    if(button.hasAttribute('data-pcc-boards')) return go('boards');
     if(button.hasAttribute('data-local-gathering-type')){ui.gatheringType=button.dataset.localGatheringType;render();return;}
     if(button.hasAttribute('data-local-record'))return go('records',{record:button.dataset.localRecord});
     if(button.hasAttribute('data-local-gathering'))return go('together',{gathering:button.dataset.localGathering});

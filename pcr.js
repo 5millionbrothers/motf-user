@@ -88,7 +88,9 @@
   const won = (n) => Math.round(n).toLocaleString('ko-KR') + '원';
   const num = (v) => Number(String(v ?? '').replace(/[^0-9.-]/g, '')) || 0;
   const fire = (el, v) => { if (!el) return; el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); };
-  // 예산 계산기: 인원·전체 예산 두 칸 + 1인 예상·항목별 금액. 계산은 기존 계산기를 그대로 쓰고, 자세한 계산은 내 MT에서
+  const shares = [50, 30, 15, 5];
+  const labels = ['숙소','장보기','이동·교통','준비물'];
+  const colors = ['stay','grocery','travel','other'];
   function homeBudget(view) {
     const band = $('#home-calculator', view); if (!band) return;
     const people = $('[data-input=people]', band), bud = $('[data-input=budget]', band);
@@ -96,37 +98,53 @@
     let box = $('.pch-budget', band);
     if (!box) {
       box = document.createElement('div'); box.className = 'pch-budget wrap'; box.dataset.pcrMade = '1';
-      box.innerHTML = `<div class="pch-b-left"><p class="pch-kick">예산 계산기</p><h2>우리 MT, 얼마면 될까요?</h2><p class="pch-desc">인원과 전체 예산을 넣으면 숙소·장보기·이동 비용을 나눠 보여드려요.</p>
+      box.innerHTML = `<div class="pch-b-left"><p class="pch-kick">예산 계산기</p><h2>우리 MT, 얼마면 될까요?</h2><p class="pch-desc">항목별 배정 금액을 합산해 1인 비용을 계산해요.</p>
         <div class="pch-b-ins"><label><span>인원</span><input type="number" inputmode="numeric" min="2" max="200" data-pch-people></label><label><span>전체 예산 (원)</span><input type="text" inputmode="numeric" data-pch-budget></label></div>
         <button type="button" class="pch-b-go" data-pch-continue>내 MT에서 자세히 계산하기 →</button></div>
-        <div class="pch-b-res"><div class="pch-b-top"><span>1인 예상</span><b data-pch-per></b></div><div class="pch-b-bar"></div><div class="pch-b-legend"></div><div class="pch-b-row pch-b-left2"><span>남는 예산</span><b data-pch-left></b></div><p class="pch-b-note">예시 배분이며 실제 견적과 다를 수 있어요.</p></div>`;
+        <div class="pch-b-res"><div class="pch-b-top"><span>1인 예상</span><b data-pch-per></b></div><div class="pch-b-bar"></div><div class="pch-b-legend"></div><div class="pch-b-row pch-b-left2"><span>남는 예산</span><b data-pch-left></b></div><p class="pch-b-note">내 MT 만들기에는 인원과 전체 예산만 반영돼요.</p></div>`;
       band.prepend(box);
       const pin = $('[data-pch-people]', box), bin = $('[data-pch-budget]', box);
-      pin.addEventListener('change', () => { const n = Math.max(2, Math.min(200, num(pin.value) || 2)); fire(people, n); soon(); });
-      bin.addEventListener('input', () => { const n = num(bin.value); bin.value = n ? n.toLocaleString('ko-KR') : ''; });
+      pin.addEventListener('change', () => { const n = Math.max(2, Math.min(200, Math.round(num(pin.value)) || 2)); pin.value=n; fire(people, n); soon(); });
+      bin.addEventListener('input', () => {
+        const n=Math.min(100000000,Number(bin.value.replace(/\D/g,''))||0);
+        bin.value=n?n.toLocaleString('ko-KR'):'';
+        fire(bud,n);
+        homeBudget(view);
+      });
       bin.addEventListener('change', () => { fire(bud, Math.max(0, Math.min(100000000, num(bin.value)))); soon(); });
-      $('[data-pch-continue]', box).addEventListener('click', () => { const b = $$('button', band).find((x) => /준비 이어가기/.test(x.textContent)); if (b) b.click(); });
+      $('[data-pch-continue]',box).addEventListener('click',()=> $('[data-mt-from-estimate]',band)?.click());
+      $('.pch-b-legend',box).innerHTML=labels.map((label,i)=>`<label class="pch-b-row"><span><i class="part-${colors[i]}"></i>${label}</span><input aria-label="${label} 예산 비율" type="range" min="0" max="100" data-share="${i}"><b></b></label>`).join('');
+      box.addEventListener('input',({target})=>{
+        if(!target.matches('[data-share]'))return;
+        shares[Number(target.dataset.share)]=Number(target.value);
+        homeBudget(view);
+      });
     }
     const pin = $('[data-pch-people]', box), bin = $('[data-pch-budget]', box);
     if (document.activeElement !== pin) pin.value = people.value;
     if (document.activeElement !== bin) bin.value = num(bud.value).toLocaleString('ko-KR');
     const B = num(bud.value), N = Math.max(1, num(people.value));
-    const parts = $$('.budget-legend .budget-part', band).map((p) => ({ name: ($('span', p)?.textContent || '').replace(' 예시', '').trim(), amt: num($('strong span', p)?.textContent ?? $('strong', p)?.textContent), cls: [...p.classList].find((c) => c.startsWith('part-')) }))
-      .filter((p) => p.cls !== 'part-remaining' && p.amt > 0);
+    const parts=shares.map((share,i)=>({amt:Math.floor(B*share/100),cls:'part-'+colors[i]}));
     const used = parts.reduce((a, p) => a + p.amt, 0);
     const set = (sel, t) => { const e = $(sel, box); if (e && e.textContent !== t) e.textContent = t; };
-    set('[data-pch-per]', won(B / N)); set('[data-pch-left]', won(Math.max(0, B - used)));
-    const bar = parts.map((p) => `<span class="${p.cls}" style="width:${B ? Math.min(100, p.amt / B * 100).toFixed(2) : 0}%"></span>`).join('');
-    const leg = parts.map((p) => `<div class="pch-b-row"><span><i class="${p.cls}"></i>${esc(p.name)}</span><b>${won(p.amt)}</b></div>`).join('');
+    set('[data-pch-per]', won(used / N));
+    set('.pch-b-left2 span',used>B?'초과 예산':'남는 예산');
+    set('[data-pch-left]',won(Math.abs(B-used)));
+    $('.pch-b-left2',box).classList.toggle('over',used>B);
+    const bar = parts.map((p) => `<span class="${p.cls}" style="width:${B ? Math.min(100, p.amt / Math.max(used,B) * 100).toFixed(2) : 0}%"></span>`).join('');
     const barEl = $('.pch-b-bar', box), legEl = $('.pch-b-legend', box);
-    if (barEl.innerHTML !== bar) barEl.innerHTML = bar;
-    if (legEl.innerHTML !== leg) legEl.innerHTML = leg;
+    if (barEl.dataset.chart !== bar) { barEl.dataset.chart=bar; barEl.innerHTML=bar; }
+    $$('[data-share]',legEl).forEach((input,i)=>{
+      input.value=shares[i];
+      const value=shares[i]+'% · '+won(parts[i].amt);
+      input.setAttribute('aria-valuetext',value);
+      if(input.nextElementSibling.textContent!==value)input.nextElementSibling.textContent=value;
+    });
   }
   function home(view) {
     const mk = $('#home-market .home-section-top', view);
     if (mk) {
       const h2 = $('h2', mk); if (h2 && h2.textContent !== 'MT 장보기') h2.textContent = 'MT 장보기';
-      if (!$('.pch-sub', mk)) { const p = document.createElement('p'); p.className = 'pch-sub'; p.dataset.pcrMade = '1'; p.textContent = '대성 공판장 · 주문 후 매장에서 픽업'; h2?.after(p); }
     }
     // 커뮤니티 미리보기 카드 문구 (리디자인과 같게)
     const pk = $('.home-play-guide>p', view); if (pk && pk.textContent !== '레크 플레이북') pk.textContent = '레크 플레이북';

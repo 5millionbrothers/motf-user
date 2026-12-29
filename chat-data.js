@@ -189,18 +189,35 @@
       await window.motfOrganizationReady;
       await window.motfReloadOrganization?.();
       const scope = window.motfGetOrganizationId?.();
-      const { data, error } = await client.rpc(scope ? "start_organization_business_conversation" : "start_business_conversation", {
+      // Reuse only the signed-in customer's room in the current scope.
+      const existing = async () => {
+        let query = client.from("conversations").select("id").eq("business_id",business.id).is("launch_archived_at",null);
+        query = scope ? query.eq("organization_id",scope)
+          : query.eq("customer_id",authData.session.user.id).is("organization_id",null);
+        const result = await query.order("last_message_at",{ascending:false}).limit(1);
+        return result.data?.[0]?.id;
+      };
+      let { data, error } = await client.rpc(scope ? "start_organization_business_conversation" : "start_business_conversation", {
         ...(scope ? { target_organization_id: scope } : {}),
         target_business_id: business.id,
         target_reservation_id: null,
       });
+      if (error?.code === "23505") {
+        data = await existing();
+        if (data) error = null;
+      }
       if (error) {
         console.error(error);
-        alert(`채팅을 시작하지 못했습니다.\n${error.message}`);
+        alert("채팅을 시작하지 못했습니다. 잠시 후 다시 시도해주세요.");
         return;
       }
+      if (scope !== window.motfGetOrganizationId?.() || !data) return;
       activeConversationId = data;
       await loadChats(data);
+      if (activeConversationId !== data) {
+        alert("문의 대화방을 불러오지 못했습니다. 다시 시도해주세요.");
+        return;
+      }
       window.motfNavigate?.("chat");
     })();
     return true;

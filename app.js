@@ -1187,6 +1187,7 @@ function navigate(route, options = {}) {
     return;
   }
   if (!appRoutes.has(route)) route = "home";
+  if (route !== "market") qs("#marketGuideDialog")?.close();
   const previousRoute = currentRoute();
   if (options.record !== false && previousRoute && previousRoute !== route) {
     routeHistory.push(previousRoute);
@@ -1444,7 +1445,7 @@ function renderHomePicks() {
       <button class="home-stay-review-link" type="button" data-stay-review-id="${stay.id}" aria-label="${escapeHtml(stay.name)} 리뷰 바로 보기">
         ${reviewSummary.count
           ? `<span class="home-stay-review-rating"><i data-lucide="star"></i><b>${reviewSummary.rating.toFixed(1)}</b><em>/ 5</em></span>`
-          : `<span class="home-stay-review-new"><i data-lucide="star"></i>새 숙소</span>`}
+          : `<span class="home-stay-review-new"><i data-lucide="star"></i>첫 리뷰를 기다려요</span>`}
         <strong>${reviewSummary.count ? `리뷰 ${reviewSummary.count}개` : "첫 리뷰를 기다리고 있어요"}</strong>
         <i data-lucide="chevron-right"></i>
       </button>
@@ -2610,7 +2611,9 @@ function renderStores() {
   if (!stores.length) {
     state.selectedStore = null;
     state.selectedProduct = null;
-    intro.innerHTML = `<div class="empty-state catalog-error"><i data-lucide="store"></i><strong>현재 공개된 제휴 마트가 없습니다.</strong><span>입점 승인과 상품 등록이 완료되면 이곳에 표시됩니다.</span></div>`;
+    intro.innerHTML = state.catalogLoading ? '<div class="empty-state" role="status">마트 정보를 불러오고 있어요.</div>'
+      : state.catalogError ? '<div class="empty-state catalog-error" role="alert">마트 정보를 불러오지 못했습니다. 잠시 후 다시 시도해주세요.</div>'
+      : `<div class="empty-state catalog-error"><i data-lucide="store"></i><strong>현재 공개된 제휴 마트가 없습니다.</strong><span>입점 승인과 상품 등록이 완료되면 이곳에 표시됩니다.</span></div>`;
     productSection.innerHTML = "";
     updateCartBadge();
     refreshIcons();
@@ -2626,13 +2629,13 @@ function renderStores() {
     <section class="market-intro retained-merchant">
       <img src="${store.image}" alt="${store.name} 매장 사진" />
       <div class="market-intro-body">
-        <p class="eyebrow">${store.region} 제휴 마트</p>
+        <p class="eyebrow">${store.region || ""} 제휴 마트</p>
         <h2>${store.name}</h2>
         <button class="market-mobile-details text-link" type="button" data-market-info>공판장 정보 <i data-lucide="chevron-right"></i></button>
-        <p>${store.intro}</p>
+        <p>${store.intro || ""}</p>
         <div class="detail-meta">
           <span class="pill">${reviewRatingLabel(businessReviewSummary(store))}</span>
-          <span class="pill success">${store.type}</span>
+          <span class="pill success">${store.type || "제휴 마트"}</span>
           <span class="pill warning">주류 성인 인증</span>
         </div>
         <div class="button-row">
@@ -2668,11 +2671,11 @@ function storeCard(store) {
         <div>
           <div class="listing-meta">
             <span class="pill">${store.region}</span>
-            <span class="pill success">${store.type}</span>
+            <span class="pill success">${store.type || "제휴 마트"}</span>
             <span class="pill">${reviewRatingLabel(businessReviewSummary(store))}</span>
           </div>
           <h3>${store.name}</h3>
-          <p>${store.intro}</p>
+          <p>${store.intro || ""}</p>
           <p class="muted">${people}명 기준 고기 추천량 약 ${porkKg}kg</p>
         </div>
         <div class="listing-actions">
@@ -2699,9 +2702,9 @@ function renderStoreDetail() {
     <div class="store-header">
       <img src="${store.image}" alt="${store.name} 매장 사진" />
       <div>
-        <p class="eyebrow">${store.region} · ${store.type}</p>
+        <p class="eyebrow">${store.region} · ${store.type || "제휴 마트"}</p>
         <h1>${store.name}</h1>
-        <p>${store.intro}</p>
+        <p>${store.intro || ""}</p>
         <div class="detail-meta">
           <span class="pill">${reviewRatingLabel(businessReviewSummary(store))}</span>
           <span class="pill success">장바구니/바로구매</span>
@@ -2751,7 +2754,8 @@ function groupProductVariants(products = []) {
 
 function productVariants(product) {
   if (!product) return [];
-  const source = state.selectedStore?.products || findProduct(product.id)?.store?.products || [];
+  const current = state.selectedStore?.products || [];
+  const source = current.some(item => item.id === product.id) ? current : findProduct(product.id)?.store?.products || [];
   const key = productGroupIdentity(product);
   const variants = Array.isArray(product.variants) && product.variants.length
     ? product.variants : source.filter((item) => productGroupIdentity(item) === key);
@@ -2833,8 +2837,8 @@ function productCard(product) {
   const hasVariants = variants.length > 1;
   const rules = productOrderRules(product);
   const optionSummary = hasVariants
-    ? `${variants.length}개 옵션 · ${variants.slice(0, 2).map((item) => item.variantLabel || item.unit).join(" / ")}${variants.length > 2 ? " 외" : ""}`
-    : `${product.unit}${product.manufacturer ? ` · ${product.manufacturer}` : ` · ${product.origin}`}`;
+    ? `${variants.length}개 옵션 · ${variants.slice(0, 2).map((item) => item.variantLabel || item.unit || item.name).join(" / ")}${variants.length > 2 ? " 외" : ""}`
+    : [product.unit,product.manufacturer || product.origin].filter(Boolean).join(" · ");
   return `
     <article class="home-product-card product-card ${product.isBundle ? "bundle-product-card" : ""} ${hasVariants ? "has-variants" : ""}">
       <button class="home-product-image product-card-image-button" type="button" data-product-id="${product.id}" aria-label="${escapeHtml(product.name)} 상세 보기">
@@ -3229,7 +3233,7 @@ function syncStaySearchPanel(container = document) {
       applyStayDateBounds(input);
       setDateInputValue(input, values[field]);
     }
-    if (field === "region") input.value = values.region;
+    if (field === "region") input.value = input.disabled ? "" : values.region;
     // 인원은 직접 입력 중인 칸이면 덮어쓰지 않음(지우고 다시 쓸 수 있게). 입력을 마치면(change) 정리된 값으로 맞춤
     if (field === "people" && input !== document.activeElement) input.value = values.people;
   });
@@ -4879,7 +4883,7 @@ function renderReviews() {
   const ratingLabel = qs("#reviewRatingLabel");
   if (ratingRange) ratingRange.value = String(state.rating);
   if (ratingLabel) ratingLabel.textContent = `${state.rating}점`;
-  qs("#ratingRow").innerHTML = renderStarPreview(state.rating);
+  qs("#ratingRow").textContent = "평점 (10점 만점)";
   refreshIcons();
 }
 
@@ -5348,7 +5352,10 @@ document.addEventListener("click", async (event) => {
   const stayFilterToggle = event.target.closest("[data-toggle-stay-filters]");
   if (stayFilterToggle) {
     const panel = qs("#stayAdvancedFilters");
-    if (panel) panel.hidden = !panel.hidden;
+    if (panel) {
+      panel.hidden = !panel.hidden;
+      stayFilterToggle.setAttribute("aria-expanded",String(!panel.hidden));
+    }
     return;
   }
 
