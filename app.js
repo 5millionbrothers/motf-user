@@ -4817,9 +4817,9 @@ function reservationCard(item) {
         ${account ? `<div class="pending-account"><span>입금 계좌</span><strong>${account}</strong>${dueDate ? `<p>입금 기한 ${formatDateTime(dueDate)}</p>` : ""}</div>` : ""}
         ${item.isPendingVirtualAccount ? `<p class="muted">입금 완료가 자동 확인되면 예약 요청 완료 상태로 넘어가고, 사장님 확인 후 최종 확정됩니다.</p>` : ""}
         ${item.isPaymentReview ? `<p class="muted">결제 상태를 확인 중입니다. 중복 결제하지 말고 상태를 확인해주세요. 해결되지 않으면 주문번호 ${escapeHtml(item.id)}로 문의해주세요.</p>` : ""}
-        ${item.refundAmount ? `<p class="muted">환불 예정 금액 ${money(item.refundAmount)}</p>` : ""}
+        ${item.refundAmount ? `<p class="muted">${item.refundStatus === "refunded" ? "결제 취소액" : "환불 예정 금액"} ${money(item.refundAmount)}</p>` : ""}
         <div class="button-row">
-          ${!item.isExtraCharge && item.rawStatus === "confirmed" ? `<button class="ghost-btn" data-cancel-reservation="${item.id}"><i data-lucide="rotate-ccw"></i>예약 취소</button>` : ""}
+          ${!item.isExtraCharge && ["pending","confirmed"].includes(item.rawStatus) && (!item.refundStatus || item.refundStatus === "none") ? `<button class="ghost-btn" data-cancel-reservation="${item.id}"><i data-lucide="rotate-ccw"></i>예약 취소</button>` : ""}
           ${usageExportButtons(item, "stay")}
         </div>
       </div>
@@ -4843,8 +4843,9 @@ function orderCard(item) {
         ${account ? `<div class="pending-account"><span>입금 계좌</span><strong>${account}</strong>${dueDate ? `<p>입금 기한 ${formatDateTime(dueDate)}</p>` : ""}</div>` : ""}
         ${item.isPendingVirtualAccount ? `<p class="muted">입금 완료가 자동 확인되면 주문 요청 완료 상태로 넘어갑니다.</p>` : ""}
         ${item.isPaymentReview ? `<p class="muted">중복 결제하지 말고 상태를 확인해주세요. 해결되지 않으면 주문번호 ${escapeHtml(item.id)}로 문의해주세요.</p>` : ""}
-        ${item.refundAmount ? `<p class="muted">환불 예정 금액 ${money(item.refundAmount)}</p>` : ""}
+        ${item.refundAmount ? `<p class="muted">${item.refundStatus === "refunded" ? "결제 취소액" : "환불 예정 금액"} ${money(item.refundAmount)}</p>` : ""}
         <div class="button-row">
+          ${["pending","confirmed"].includes(item.rawStatus) && !item.isPendingVirtualAccount && (!item.refundStatus || item.refundStatus === "none") ? `<button class="ghost-btn" type="button" data-cancel-market-order="${item.id}"><i data-lucide="rotate-ccw"></i>주문 취소</button>` : ""}
           ${usageExportButtons(item, "market")}
         </div>
       </div>

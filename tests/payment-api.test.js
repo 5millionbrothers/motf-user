@@ -25,10 +25,12 @@ function fixture(options = {}) {
       if (target.pathname === "/auth/v1/user") return response({ id: options.actor || user });
       if (target.pathname.endsWith("/profiles")) return response([{ id: user, role: options.role || "customer", status: "approved" }]);
       if (target.pathname.endsWith("/is_organization_member")) return response(options.organizationMember === true);
+      if (target.pathname.endsWith("/can_cancel_organization_transaction")) return response(options.canCancel === true);
       if (target.pathname.endsWith("/payment_intents")) { if (request.method === "PATCH") Object.assign(intent, payload); return response([intent]); }
       if (target.pathname.endsWith("/nicepay_checkout_sessions")) return response(session ? [session] : []);
       if (target.pathname.endsWith("/check_mozart_checkout_quote")) return response(options.mozartQuote());
-      if (target.pathname.endsWith("/reservations")) return response([{ id: txId, customer_id: user, status: "confirmed", event_date: "2099-01-01", business_id: "business", businesses: {refund_policy: options.policy ?? [{days_before:10,refund_percent:100},{days_before:0,refund_percent:0}]} }]);
+      if (target.pathname.endsWith("/reservations")) return response([{ id: txId, customer_id: user, status: "confirmed", event_date: "2099-01-01", business_id: "business", businesses: {refund_policy: options.policy ?? [{days_before:10,refund_percent:100},{days_before:0,refund_percent:0}]}, ...options.reservation }]);
+      if (target.pathname.endsWith("/market_orders")) return response([{ id: txId, customer_id: user, status: "pending", ...options.order }]);
       if (target.pathname.endsWith("/bind_nicepay_checkout")) { session = { nonce_hash: payload.target_nonce_hash, expires_at: "2099-01-01" }; Object.assign(intent, { provider: "nicepay", provider_merchant_id: payload.target_mid, payment_method: payload.target_method }); return response(null); }
       if (target.pathname.endsWith("/claim_payment_provider_operation")) {
         let op = ops.get(payload.target_operation_key);
@@ -189,6 +191,46 @@ test("API: unconfigured stay policy never calls the payment provider or cancels 
   assert.equal(f.intent.status, "confirmed");
   assert.equal(f.calls.some(x => x.endsWith("/record_provider_refund") || x.endsWith("/cancel_process.jsp")), false);
 }));
+const quoteIntent = { provider: "nicepay", provider_merchant_id: mid, status: "confirmed", payment_key: tid, payment_method: "CARD", transaction_id: txId };
+test("API: pending market order can preview and cancel at 100% without item rules", async () => using({ intent: { ...quoteIntent, kind: "market" } }, async f => {
+  const req = { kind: "market", id: txId };
+  const { data } = await invoke(refund, { ...req, preview: true });
+  assert.equal(data.quote.percent, 100);
+  assert.equal((await invoke(refund, { ...req, expected: data.quote })).data.refundStatus, "refunded");
+  assert.equal(f.calls.filter(x => x.endsWith("/cancel_process.jsp")).length, 1);
+}));
+test("API: active organization membership alone does not allow cancellation", async () => using({
+  organizationMember: true, reservation: { organization_id: "org" }, intent: quoteIntent
+}, async f => {
+  assert.equal((await invoke(refund, { kind: "stay", id: txId, preview: true })).code, 403);
+  assert.equal(f.calls.some(x => x.endsWith("/cancel_process.jsp")), false);
+}));
+test("approved market refunds apply each item cutoff, not an invented mixed-order rate", () => {
+  const now = new Date("2027-01-01T12:00:00Z");
+  const order = { status: "confirmed", pickup_date: "2027-01-03" };
+  assert.equal(refundPercent(order,"market",now,{},[1]),100);
+  assert.equal(refundPercent(order,"market",now,{},[3]),0);
+  assert.throws(() => refundPercent(order,"market",now,{},[1,3]),{code:"MANUAL_REVIEW_REQUIRED"});
+  assert.throws(() => refundPercent(order,"market",now,{},[null]),{code:"MANUAL_REVIEW_REQUIRED"});
+});
+test("API: refund preview and stale quote do not write or call NICEPAY", async () => using({ intent: quoteIntent }, async f => {
+  const request = { kind: "stay", id: txId };
+  const { data } = await invoke(refund, { ...request, preview: true });
+  assert.deepEqual(data.quote, { percent: 100, paidAmount: 9000, cashRefundAmount: 9000, deduction: 0, pointRefundAmount: 1000, method: "CARD", provider: "nicepay", accountRequired: false });
+  const changed = await invoke(refund, { ...request, expected: { ...data.quote, percent: 50 } });
+  assert.equal(changed.code, 409);
+  assert.equal(changed.data.code, "REFUND_QUOTE_CHANGED");
+  assert(!f.calls.some(x => /claim_payment_provider_operation|record_provider_refund|cancel_process.jsp/.test(x)));
+  assert.equal((await invoke(refund, { ...request, expected: data.quote })).data.refundStatus, "refunded");
+}));
+test("API: refund preview is private and identifies virtual account inputs", async () => {
+  const request = { kind: "stay", id: txId, preview: true };
+  await using({ actor: "other", intent: quoteIntent }, async () => assert.equal((await invoke(refund, request)).code, 404));
+  await using({ intent: { ...quoteIntent, payment_method: "VBANK" } }, async f => {
+    assert.equal((await invoke(refund, request)).data.quote.accountRequired, true);
+    assert(!f.calls.some(x => x.endsWith("/cancel_process.jsp")));
+  });
+});
 test("Korean form text is encoded as EUC-KR rather than UTF-8", () => assert.equal(rt.formEncode({ CancelMsg: "취소" }), "CancelMsg=%C3%EB%BC%D2"));
 test("API: account issuance waits for deposit, verified webhook creates the booking", async () => using({ methods: "CARD,VBANK" }, async f => {
   const auth = await authentication("VBANK"); await invoke(callback, auth, "");

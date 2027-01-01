@@ -3,9 +3,22 @@ const pg = require("./_nicepay");
 const rt = require("./_nicepay-runtime");
 const { normalize } = require("../stay-refund-policy");
 
-function refundPercent(transaction, kind, now = new Date(), draft = {}) {
+function marketRefundPercent(transaction, now, windows) {
+  const day = String(transaction.pickup_date || "").slice(0, 10);
+  const today = new Date(now.getTime() + 9 * 3600000).toISOString().slice(0, 10);
+  const days = (Date.parse(day + "T00:00:00Z") - Date.parse(today + "T00:00:00Z")) / 86400000;
+  if (!Number.isFinite(days) || !windows.length || windows.some(window => ![1,3].includes(window))) {
+    throw rt.error("MANUAL_REVIEW_REQUIRED", "주문에 적용되는 환불 규정을 고객센터에서 확인해주세요.", 409);
+  }
+  const results = windows.map(window => days >= window);
+  if (results.some(Boolean) && !results.every(Boolean)) {
+    throw rt.error("MANUAL_REVIEW_REQUIRED", "상품마다 환불 기준이 달라 고객센터에서 환불액을 확인해드려요.", 409);
+  }
+  return results[0] ? 100 : 0;
+}
+function refundPercent(transaction, kind, now = new Date(), draft = {}, windows = []) {
   if (transaction.status === "pending") return 100;
-  if (kind === "market") throw rt.error("CONTACT_SELLER", "확정된 상품 주문 취소는 판매자에게 문의해주세요.");
+  if (kind === "market") return marketRefundPercent(transaction, now, windows);
   const today = new Date(now.getTime() + 9 * 3600000).toISOString().slice(0, 10);
   const day = String(transaction.check_in_date || transaction.event_date || "").slice(0, 10);
   const days = (Date.parse(day + "T00:00:00Z") - Date.parse(today + "T00:00:00Z")) / 86400000;
@@ -19,6 +32,16 @@ function refundPercent(transaction, kind, now = new Date(), draft = {}) {
 }
 async function record(intent, percent, reason, state, response, requestedStatus) {
   return db("/rest/v1/rpc/record_provider_refund", { method: "POST", body: JSON.stringify({ target_provider: intent.provider, target_transaction_kind: intent.kind, target_transaction_id: intent.transaction_id, external_refund_amount: Math.floor(intent.amount * percent / 100), points_refund_amount: Math.floor(Number(intent.points_used || 0) * percent / 100), refund_percent: percent, refund_reason: reason, refund_state: state, provider_response: response, requested_transaction_status: requestedStatus }) });
+}
+function refundQuote(intent, percent) {
+  const paidAmount = Number(intent.amount);
+  const cashRefundAmount = Math.floor(paidAmount * percent / 100);
+  return { percent, paidAmount, cashRefundAmount,
+    deduction: paidAmount - cashRefundAmount,
+    pointRefundAmount: Math.floor(Number(intent.points_used || 0) * percent / 100),
+    method: intent.payment_method || "",
+    provider: intent.provider,
+    accountRequired: cashRefundAmount > 0 && intent.payment_method === "VBANK" };
 }
 module.exports = async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
@@ -35,14 +58,15 @@ module.exports = async function handler(req, res) {
     const action = input.action || "user_cancel";
     if (!["stay", "market"].includes(kind) || !/^[a-f\d-]{36}$/i.test(id) || !["user_cancel", "reject", "cancel"].includes(action)) throw rt.error("INVALID_REQUEST", "취소 요청 정보를 확인해주세요.", 400);
     const table = kind === "stay" ? "reservations" : "market_orders";
-    const rows = await db(`/rest/v1/${table}?id=eq.${id}&select=*,businesses(refund_policy)&limit=1`);
+    const related = kind === "market" ? "market_order_items(refund_notice_days)" : "businesses(refund_policy)";
+    const rows = await db(`/rest/v1/${table}?id=eq.${id}&launch_archived_at=is.null&select=*,${related}&limit=1`);
     const transaction = rows?.[0];
     if (!transaction) throw rt.error("NOT_FOUND", "거래를 찾을 수 없습니다.", 404);
     if (action === "user_cancel") {
       const allowed = transaction.organization_id
-        ? await db("/rest/v1/rpc/is_organization_member", { method: "POST", body: JSON.stringify({ target_id: transaction.organization_id, target_user: user.id }) })
+        ? await db("/rest/v1/rpc/can_cancel_organization_transaction", { method: "POST", body: JSON.stringify({ target_kind: kind, target_transaction: id, target_user: user.id }) })
         : transaction.customer_id === user.id;
-      if (allowed !== true) throw rt.error("FORBIDDEN", "거래를 찾을 수 없습니다.", 404);
+      if (allowed !== true) throw rt.error("FORBIDDEN", transaction.organization_id ? "단체 대표 또는 예약·주문 담당자만 취소할 수 있어요." : "거래를 찾을 수 없습니다.", transaction.organization_id ? 403 : 404);
     } else if (actor.role !== "admin") {
       if (action === "cancel") throw rt.error("FORBIDDEN", "운영자 권한이 필요합니다.", 403);
       const allowed = await db("/rest/v1/rpc/has_business_permission", { method: "POST", headers: { Authorization: authorization }, body: JSON.stringify({ target_business_id: transaction.business_id, permission: "reservations" }) }, env("SUPABASE_PUBLISHABLE_KEY"));
@@ -57,13 +81,27 @@ module.exports = async function handler(req, res) {
     }
     if (!intent || !["toss", "nicepay"].includes(intent.provider) || !intent.payment_key) throw rt.error("MANUAL_REVIEW_REQUIRED", "자동 환불할 원결제 내역이 없습니다. 운영팀 확인이 필요합니다.");
     if (intent.status !== "confirmed") throw rt.error("PAYMENT_ALREADY_PROCESSED", "이미 취소 처리된 결제입니다. 원장을 확인해주세요.");
-    const percent = action === "user_cancel" ? refundPercent(transaction, kind, new Date(), intent.draft) : 100;
+    const windows = (transaction.market_order_items || []).map(item => item.refund_notice_days);
+    const percent = action === "user_cancel" ? refundPercent(transaction, kind, new Date(), intent.draft, windows) : 100;
     const requestedStatus = action === "reject" ? "rejected" : "cancelled";
     const reason = rt.truncateEuc(String(input.reason || (action === "reject" ? "판매자 예약 취소" : "예약 취소")), 100);
-    const cash = Math.floor(intent.amount * percent / 100);
+    const quote = refundQuote(intent, percent);
+    const cash = quote.cashRefundAmount;
+    if (action === "user_cancel") {
+      if (["processing", "required", "failed"].includes(transaction.refund_status)) {
+        throw rt.error("REFUND_PENDING", "이미 환불을 확인 중입니다. 이용 내역을 확인해주세요.", 409);
+      }
+      if (cash && intent.provider === "nicepay" && percent < 100 && env("NICEPAY_PARTIAL_CANCEL_ENABLED") !== "true") {
+        throw rt.error("PARTIAL_CANCEL_NOT_ENABLED", "이 예약의 부분 환불은 고객센터에서 도와드려요.");
+      }
+      if (input.preview === true) return json(res, 200, { ok: true, quote });
+      if (input.expected && Object.keys(quote).some(key => quote[key] !== input.expected[key])) {
+        return json(res, 409, { ok: false, code: "REFUND_QUOTE_CHANGED", quote });
+      }
+    }
     if (!cash) {
       await record(intent, percent, reason, "refunded", { status: "NO_EXTERNAL_REFUND" }, requestedStatus);
-      return json(res, 200, { ok: true, refundStatus: "refunded", message: "예약이 취소되었습니다. 취소 규정상 환불 금액은 없습니다." });
+      return json(res, 200, { ok: true, refundStatus: "refunded", message: quote.pointRefundAmount ? "예약이 취소되어 포인트가 반환되었습니다." : "예약이 취소되었습니다. 취소 규정상 반환되는 금액과 포인트는 없습니다." });
     }
     let request;
     if (intent.provider === "nicepay") {
@@ -100,3 +138,4 @@ module.exports = async function handler(req, res) {
 };
 module.exports.refundPercent = refundPercent;
 module.exports.record = record;
+module.exports.refundQuote = refundQuote;

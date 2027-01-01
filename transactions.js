@@ -268,6 +268,7 @@
       status: displayStatus(item),
       rawStatus: item.status,
       refundAmount: item.refund_amount,
+      refundStatus: item.refund_status,
     }));
     const orders = (orderResult.data || []).map((item) => ({
       id: item.id,
@@ -282,6 +283,7 @@
       status: displayStatus(item),
       rawStatus: item.status,
       refundAmount: item.refund_amount,
+      refundStatus: item.refund_status,
       items: item.market_order_items || [],
     }));
     (intentResult.data || []).filter((item) =>
@@ -500,39 +502,133 @@
       invalidateBenefitPreview(kind);
       return;
     }
-    const cancelButton = event.target.closest("[data-cancel-reservation]");
-    if (!cancelButton) return;
-    const reservationId = cancelButton.dataset.cancelReservation;
-    if (!confirm("예약을 취소할까요? 이용일까지 남은 기간에 따라 환불률이 자동 적용됩니다.")) return;
-    const reason = prompt("취소 사유를 입력해주세요.")?.trim() || "이용자 예약 취소";
-    cancelButton.disabled = true;
-    try {
-      const { data: sessionData } = await client.auth.getSession();
-      const token = sessionData.session?.access_token;
-      if (!token) throw new Error("로그인이 만료되었습니다.");
-      let response = await fetch("/api/cancel-reservation", {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ reservationId, reason }),
-      });
-      let result = await response.json().catch(() => null);
-      if (result?.code === "REFUND_ACCOUNT_REQUIRED") {
-        const bankCode = prompt("가상계좌 환불 은행코드 3자리를 입력해주세요. 예: 우리 020, 국민 004, 신한 088, 농협 011");
-        if (bankCode == null) return;
-        const accountNumber = prompt("환불받을 계좌번호를 입력해주세요.");
-        if (accountNumber == null) return;
-        const holderName = prompt("환불계좌 예금주를 입력해주세요.");
-        if (holderName == null) return;
-        response = await fetch("/api/cancel-reservation", { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ reservationId, reason, refundAccount: { bankCode: bankCode.trim(), accountNumber: accountNumber.replace(/\D/g, ""), holderName: holderName.trim() } }) });
-        result = await response.json().catch(() => null);
-      }
-      if (!response.ok || !result?.ok) throw new Error(result?.message || "예약 취소를 처리하지 못했습니다.");
-      alert(result.message || "예약 취소와 환불 요청이 접수되었습니다.");
-      await loadMyTransactions();
-    } catch (error) {
-      alert(error.message || "예약 취소를 처리하지 못했습니다.");
-    } finally { cancelButton.disabled = false; }
+    const cancelButton = event.target.closest("[data-cancel-reservation],[data-cancel-market-order]");
+    if (cancelButton) openRefund(cancelButton);
   });
+
+  function openRefund(trigger) {
+    if (document.getElementById("refundDialog")) return;
+    const dialog = document.createElement("dialog");
+    const kind = trigger.hasAttribute("data-cancel-market-order") ? "market" : "stay";
+    const transactionId = trigger.dataset.cancelMarketOrder || trigger.dataset.cancelReservation;
+    const label = kind === "market" ? "주문" : "예약";
+    dialog.id = "refundDialog";
+    dialog.className = "motf-dialog refund-dialog";
+    dialog.setAttribute("aria-labelledby", "refundTitle");
+    dialog.innerHTML = `<form>
+      <header><h2 id="refundTitle">${label} 취소·환불</h2><button type="button" data-refund-close aria-label="닫기">×</button></header>
+      <p data-refund-status role="status" aria-live="polite"></p>
+      <div data-refund-summary hidden>
+        <dl></dl><p data-refund-timing></p>
+        <label>취소 사유 (선택)<textarea name="reason" maxlength="200" rows="2"></textarea></label>
+        <fieldset hidden>
+          <legend>가상계좌 환불 정보</legend>
+          <label>은행<select name="bankCode"><option value="">은행 선택</option><option value="004">KB국민</option><option value="088">신한</option><option value="020">우리</option><option value="081">하나</option><option value="011">NH농협</option><option value="003">IBK기업</option><option value="090">카카오뱅크</option><option value="092">토스뱅크</option><option value="089">케이뱅크</option><option value="other">기타 은행</option></select></label>
+          <label data-other-bank hidden>은행코드<input name="otherBank" inputmode="numeric" pattern="[0-9]{3}" maxlength="3"></label>
+          <label>계좌번호<input name="accountNumber" inputmode="numeric" pattern="[0-9]{1,16}" maxlength="16"></label>
+          <label>예금주<input name="holderName" maxlength="30"></label>
+        </fieldset>
+      </div>
+      <footer><a href="/refund-policy" target="_blank" rel="noopener">환불 규정</a>
+        <button type="button" class="secondary-btn" data-refund-close>닫기</button>
+        <button type="submit" class="primary-btn" hidden>${label} 취소 확정</button></footer>
+    </form>`;
+    document.body.append(dialog);
+    const form = dialog.querySelector("form");
+    const status = dialog.querySelector("[data-refund-status]");
+    const summary = dialog.querySelector("[data-refund-summary]");
+    const confirmButton = form.querySelector('[type="submit"]');
+    const account = form.querySelector("fieldset");
+    const bank = form.elements.bankCode;
+    const other = form.elements.otherBank;
+    const contact = document.createElement("a");
+    contact.href = "/mypage/guide";
+    contact.textContent = "고객센터";
+    contact.hidden = true;
+    dialog.querySelector("footer").prepend(contact);
+    let quote, submitting = false;
+    const won = value => Number(value).toLocaleString("ko-KR") + "원";
+    function bankInputs() {
+      other.parentElement.hidden = account.hidden || bank.value !== "other";
+      other.disabled = !account.disabled && other.parentElement.hidden;
+      other.required = !other.parentElement.hidden;
+    }
+    bank.addEventListener("change", bankInputs);
+    function showQuote(next) {
+      quote = next;
+      const dl = summary.querySelector("dl");
+      dl.replaceChildren();
+      for (const [label, value] of [
+        ["실제 결제액", won(quote.paidAmount)], ["결제액에서 차감", won(quote.deduction)],
+        ["예상 환불액", won(quote.cashRefundAmount)], ["예상 포인트 반환", Number(quote.pointRefundAmount).toLocaleString("ko-KR") + "P"],
+      ]) {
+        const row = document.createElement("div");
+        const dt = document.createElement("dt");
+        const dd = document.createElement("dd");
+        dt.textContent = label; dd.textContent = value; row.append(dt, dd); dl.append(row);
+      }
+      summary.querySelector("[data-refund-timing]").textContent = !quote.cashRefundAmount
+        ? "결제수단으로 반환되는 금액은 없습니다."
+        : quote.provider === "nicepay" && quote.accountRequired
+          ? "나이스페이 환불 요청이 성공하면 다음 영업일 오후 5시 기준으로 처리됩니다."
+          : "결제 취소 후 실제 반영 시점은 카드사 또는 금융기관에 따라 달라집니다.";
+      account.hidden = account.disabled = !quote.accountRequired;
+      for (const field of [bank, form.elements.accountNumber, form.elements.holderName]) field.required = quote.accountRequired;
+      bankInputs();
+      summary.hidden = confirmButton.hidden = false;
+    }
+    async function request(input) {
+      const { data } = await client.auth.getSession();
+      const token = data.session?.access_token;
+      if (!token) throw new Error("로그인이 만료되었습니다. 다시 로그인해주세요.");
+      const response = await fetch("/api/cancel-reservation", {
+        method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ kind, transactionId, ...input }),
+      });
+      const result = await response.json().catch(() => null);
+      if (result?.code === "REFUND_QUOTE_CHANGED" && result.quote) return result;
+      if (!response.ok || !result?.ok) throw new Error(result?.message || "요청 결과를 확인할 수 없습니다. 이용 내역이나 고객센터에서 확인해주세요.");
+      return result;
+    }
+    dialog.querySelectorAll("[data-refund-close]").forEach(button => button.onclick = () => { if (!submitting) dialog.close(); });
+    dialog.addEventListener("cancel", event => { if (submitting) event.preventDefault(); });
+    dialog.addEventListener("close", () => { dialog.remove(); if (trigger.isConnected && !trigger.disabled) trigger.focus(); }, { once: true });
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      if (!quote || submitting || confirmButton.hidden) return;
+      submitting = confirmButton.disabled = true;
+      status.textContent = label + " 취소를 처리하고 있어요.";
+      const input = { reason: form.elements.reason.value.trim(), expected: quote };
+      if (quote.accountRequired) input.refundAccount = {
+        bankCode: bank.value === "other" ? other.value : bank.value,
+        accountNumber: form.elements.accountNumber.value,
+        holderName: form.elements.holderName.value.trim(),
+      };
+      try {
+        const result = await request(input);
+        if (result.code === "REFUND_QUOTE_CHANGED") {
+          showQuote(result.quote);
+          status.textContent = "환불 조건이 변경됐어요. 새 금액을 확인하고 다시 확정해주세요.";
+          return;
+        }
+        summary.hidden = confirmButton.hidden = true;
+        trigger.disabled = true;
+        status.textContent = result.message;
+        await loadMyTransactions().catch(() => { status.textContent += " 이용 내역은 새로고침 후 확인해주세요."; });
+      } catch (error) {
+        confirmButton.hidden = true;
+        contact.hidden = false;
+        status.textContent = error.message;
+      } finally { submitting = confirmButton.disabled = false; }
+    });
+    status.textContent = "환불 금액을 계산하고 있어요.";
+    dialog.showModal();
+    request({ preview: true }).then(result => {
+      if (!dialog.open) return;
+      status.textContent = "예상 금액을 확인해주세요. 확정 버튼을 누르기 전에는 취소되지 않아요.";
+      showQuote(result.quote);
+    }).catch(error => { status.textContent = error.message; contact.hidden = false; });
+  }
 
   document.addEventListener("input", (event) => {
     const kind = event.target.closest('[data-checkout-benefits="stay"]') ? "stay"
